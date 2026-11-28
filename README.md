@@ -55,7 +55,7 @@ Data CMS (database dan file unggahan) ada di volume Docker `minigame-cms-data`. 
    ```
    chrome --kiosk --autoplay-policy=no-user-gesture-required https://alamat-game/s/2ZzT_LLcSgfb
    ```
-   Flag `autoplay-policy` diperlukan supaya suara dan musik bisa berbunyi tanpa ada yang menyentuh layar.
+   Flag `autoplay-policy` diperlukan supaya suara dan musik bisa berbunyi tanpa ada yang menyentuh layar. Tanpa flag itu, layar menampilkan "🔇 Suara mati, klik layar sekali untuk menyalakan"; satu klik saat memasang billboard sudah cukup sampai halaman dimuat ulang.
 3. Layar menyesuaikan orientasi secara otomatis: layar tegak memakai tata letak portrait (1080×1920), layar mendatar memakai landscape (1920×1080), dan berganti sendiri kalau layar diputar. Untuk billboard tegak, unggah juga "Latar layar besar (portrait)" di CMS; kalau kosong, latar landscape dipotong otomatis.
 4. Satu link boleh dibuka di banyak billboard. Setiap layar otomatis mendapat ruang dan QR sendiri. Kode ruang disimpan di browser layar itu, jadi QR tetap sama walaupun halaman dimuat ulang atau server di-restart.
 

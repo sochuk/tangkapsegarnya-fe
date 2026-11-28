@@ -37,6 +37,7 @@ body.portrait .qcard .filled{width:340px;height:340px}
 #net{position:absolute;right:30px;top:24px;font-size:26px;font-weight:600;background:#ffffffcc;border-radius:999px;padding:8px 22px}
 #net.bad{background:var(--bad);color:#fff}
 #hint{position:absolute;left:30px;bottom:20px;font-size:22px;color:#17324d;opacity:.75;font-weight:500}
+#soundhint{position:absolute;left:50%;top:24px;transform:translateX(-50%);font-size:26px;font-weight:600;background:#17324de6;color:#fff;border-radius:999px;padding:8px 24px;z-index:15;cursor:pointer}
 
 /* hud */
 #hud{position:absolute;left:40px;right:40px;top:30px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
@@ -125,6 +126,7 @@ body.portrait #blocked .card{max-width:960px;padding:50px}
   <div id="blocked" class="layer" hidden><div class="card"><div class="big">Game tidak tersedia</div><div class="msg" id="blockedmsg">Link tidak aktif.</div><div class="sub" style="font-size:26px">Hubungi pemilik kampanye. Halaman ini mengecek ulang setiap menit.</div></div></div>
   <div id="net">Menghubungkan…</div>
   <button id="fsbtn" type="button">Layar penuh (F)</button>
+  <div id="soundhint" hidden>🔇 Suara mati, klik layar sekali untuk menyalakan</div>
   <div id="hint">Operator: Spasi = mulai / lewati · F = layar penuh · Uji tanpa HP: A/D untuk P1, ←/→ untuk P2</div>
 </div>
 
@@ -225,8 +227,13 @@ function drawCover(img, x, y, w, h) {
 }
 
 // ===================== sound (simple beeps) =====================
+// Browsers only allow sound after someone clicks/taps the page (unless the kiosk browser runs with
+// --autoplay-policy=no-user-gesture-required). Try right away and again at every round; while sound is still
+// blocked, show a hint so whoever sets up the screen clicks it once.
 let AC = null;
-function audio() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch {} }
+function audio() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume().catch(() => {}); } catch {} }
+function soundHint() { const off = !AC || AC.state !== 'running'; $('soundhint').hidden = !off || !$('blocked').hidden; }
+audio(); setInterval(soundHint, 1000);
 function beep(freq, dur = 0.12, type = 'sine', vol = 0.15, slide = 0) {
   if (!AC || AC.state !== 'running') return;
   const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = freq;
@@ -240,7 +247,7 @@ function playSfx(it) {
   if (a) { try { const c = a.cloneNode(); c.volume = 0.8; c.play().catch(() => {}); } catch {} return; }
   if (it.type === 'bomb') SFX.bomb(); else if (it.type === 'bonus') SFX.flavor(); else if (it.sprite === 'water') SFX.water(); else SFX.fruit();
 }
-function syncMusic() { if (!music) return; if (game.phase === 'play') music.play().catch(() => {}); else { music.pause(); if (game.phase === 'lobby') music.currentTime = 0; } }
+function syncMusic() { audio(); if (!music) return; if (game.phase === 'play') music.play().catch(() => {}); else { music.pause(); if (game.phase === 'lobby') music.currentTime = 0; } }
 addEventListener('pointerdown', audio);
 
 // ===================== network =====================
