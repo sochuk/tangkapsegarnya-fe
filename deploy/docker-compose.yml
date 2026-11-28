@@ -1,0 +1,30 @@
+# Tangkap Segarnya! game server on primgas-dev-int. Deployed by Jenkins (job "minigame-fe", see Jenkinsfile).
+# Reached only through the shared nginx (/minigame/) on the "stack" network; no public port.
+# One replica on purpose: game rooms live in memory, so two replicas would split players from their screen.
+name: minigame-fe
+
+services:
+  game:
+    build: { context: .., dockerfile: Dockerfile }
+    image: minigame-fe:latest
+    container_name: minigame-fe
+    restart: unless-stopped
+    environment:
+      BASE_PATH: /minigame                    # nginx forwards /minigame/... unchanged
+      CMS_URL: http://minigame-cms:4000       # CMS container on the same network (no prefix needed internally)
+    volumes:
+      - cache:/app/.cms-cache                 # last known config + assets, used if the CMS is down
+    networks: { stack: { aliases: [minigame] } }
+    mem_limit: 256m
+    stop_grace_period: 10s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  cache:
+    name: minigame-fe-cache
+
+networks:
+  stack:
+    external: true

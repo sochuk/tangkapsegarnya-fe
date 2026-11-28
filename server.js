@@ -6,6 +6,9 @@ const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
 
 const PORT = process.env.PORT || 3000;
+// BASE_PATH: serve the game under a sub-path behind a reverse proxy (e.g. /minigame). Requests without
+// the prefix still work, so the CMS and health checks can call the container directly.
+const BASE = (() => { let b = (process.env.BASE_PATH || '').trim().replace(/\/+$/, ''); if (b && !b.startsWith('/')) b = '/' + b; return b; })();
 const PUB = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 
@@ -44,10 +47,10 @@ async function getConfig(link) {
       }
       if (r.ok) {
         // asset paths from the CMS (/uploads/x) are served through this server (/cms/uploads/x)
-        const text = JSON.stringify(await r.json()).replaceAll('"/uploads/', '"/cms/uploads/');
+        const text = JSON.stringify(await r.json()).replaceAll('"/uploads/', `"${BASE}/cms/uploads/`);
         fs.promises.mkdir(CACHE, { recursive: true }).then(() => fs.promises.writeFile(cacheFile, text)).catch(() => {});
         // warm the asset cache in the background so the event survives a CMS outage
-        for (const m of text.matchAll(/"\/cms\/uploads\/([^"]+)"/g)) if (ASSET_RE.test(m[1])) fetchAsset(m[1]).catch(() => {});
+        for (const m of text.matchAll(/\/cms\/uploads\/([^"]+)"/g)) if (ASSET_RE.test(m[1])) fetchAsset(m[1]).catch(() => {});
         return { status: 200, text, source: 'cms' };
       }
     } catch {}
@@ -71,6 +74,9 @@ function cleanName(raw, slot) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (BASE && url.pathname === BASE) { res.writeHead(301, { Location: BASE + '/' + url.search }); return res.end(); }
+  if (BASE && url.pathname.startsWith(BASE + '/')) url.pathname = url.pathname.slice(BASE.length);
+  if (url.pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
   if (url.pathname === '/config.json') {
     const link = url.searchParams.get('link') || '';
     if (link && !LINK_RE.test(link)) { res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end('{"error":"Link tidak ditemukan."}'); }
@@ -101,6 +107,10 @@ const server = http.createServer(async (req, res) => {
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Tidak ditemukan'); }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    if (path.extname(file) === '.html') {
+      // pages use root-absolute paths; point them at BASE and tell the scripts where they live
+      data = data.toString('utf8').replace('<head>', `<head><script>window.TS_BASE=${JSON.stringify(BASE)}</script>`).replaceAll('src="/', `src="${BASE}/`);
+    }
     res.end(data);
   });
 });
@@ -126,7 +136,12 @@ function playersInfo(room) {
 }
 function pushPlayers(room) { send(room.host, { t: 'players', players: playersInfo(room) }); }
 
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({ noServer: true });
+server.on('upgrade', (req, socket, head) => {
+  const p = new URL(req.url, 'http://x').pathname;
+  if (p !== '/ws' && p !== BASE + '/ws') return socket.destroy();
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+});
 wss.on('connection', (ws) => {
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
@@ -211,4 +226,4 @@ setInterval(() => {
   }
 }, 15000);
 
-server.listen(PORT, () => console.log(`Tangkap Segarnya! jalan di http://localhost:${PORT}  (CMS: ${CMS_URL || 'tidak dipakai'})`));
+server.listen(PORT, () => console.log(`Tangkap Segarnya! jalan di http://localhost:${PORT}${BASE}/  (CMS: ${CMS_URL || 'tidak dipakai'})`));

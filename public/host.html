@@ -137,7 +137,8 @@ const ROUND_OVERRIDE = (() => { const v = +new URLSearchParams(location.search).
 let W = 1920, H = 1080, PORTRAIT = false, FALL_K = 1, MOVE_K = 1, booted = false;
 const fmtPts = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 // billboard share link (/s/<token>) from the CMS; empty = default theme (operator / testing)
-const LINK = (location.pathname.match(/^\/s\/([A-Za-z0-9_-]{8,40})\/?$/) || [])[1] || '';
+const BASE = window.TS_BASE || '';
+const LINK = (location.pathname.slice(BASE.length).match(/^\/s\/([A-Za-z0-9_-]{8,40})\/?$/) || [])[1] || '';
 
 // ===================== stage scaling =====================
 const stage = document.getElementById('stage');
@@ -245,7 +246,7 @@ const players = { 1: null, 2: null };
 function sendWS(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function toPlayer(slot, msg) { sendWS({ t: 'toPlayer', slot, msg }); }
 function connect() {
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + BASE + '/ws');
   ws.onopen = () => { sendWS({ t: 'host', code, link: LINK }); };
   ws.onclose = () => { netOK = false; showNet(); setTimeout(connect, 1000); };
   ws.onmessage = (e) => {
@@ -257,11 +258,11 @@ function connect() {
   };
 }
 function showNet() { const n = $('net'); n.textContent = netOK ? 'Server terhubung' : 'Menyambung ulang ke server…'; n.classList.toggle('bad', !netOK); n.hidden = netOK && game.phase !== 'lobby'; }
-function joinURL(slot) { return `${location.origin}/play?r=${code}&p=${slot}` + (LINK ? `&t=${LINK}` : ''); }
+function joinURL(slot) { return `${location.origin}${BASE}/play?r=${code}&p=${slot}` + (LINK ? `&t=${LINK}` : ''); }
 function renderLobbyCodes() {
-  $('code').textContent = code; $('joinhost').textContent = location.host + '/play';
-  $('qr1').src = `/qr.svg?c=0a7cff&text=${encodeURIComponent(joinURL(1))}`;
-  $('qr2').src = `/qr.svg?c=ff5a1f&text=${encodeURIComponent(joinURL(2))}`;
+  $('code').textContent = code; $('joinhost').textContent = location.host + BASE + '/play';
+  $('qr1').src = `${BASE}/qr.svg?c=0a7cff&text=${encodeURIComponent(joinURL(1))}`;
+  $('qr2').src = `${BASE}/qr.svg?c=ff5a1f&text=${encodeURIComponent(joinURL(2))}`;
 }
 
 // ===================== input =====================

@@ -1,3 +1,6 @@
+// Sub-path the game is served under (injected by the server, '' at the root).
+window.TS_BASE = window.TS_BASE || '';
+
 // Default game config. Used when the CMS is unreachable and as the base every CMS config is merged onto.
 // Keep in sync with tangkapsegarnya-cms/defaults.json.
 window.TS_DEFAULTS = {
@@ -67,7 +70,7 @@ window.TS_mergeConfig = function (remote) {
 // Returns { conf, blocked } — blocked is set when the CMS says the link is unknown, disabled or expired.
 window.TS_fetchConfig = async function (link) {
   try {
-    const r = await fetch('/config.json' + (link ? '?link=' + encodeURIComponent(link) : ''), { cache: 'no-store' });
+    const r = await fetch(window.TS_BASE + '/config.json' + (link ? '?link=' + encodeURIComponent(link) : ''), { cache: 'no-store' });
     if (r.status === 404 || r.status === 410) { const e = await r.json().catch(() => ({})); return { conf: null, blocked: e.error || 'Link tidak aktif.' }; }
     if (r.ok) return { conf: window.TS_mergeConfig(await r.json()) };
   } catch {}
