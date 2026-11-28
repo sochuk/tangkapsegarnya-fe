@@ -62,6 +62,7 @@ Data CMS (database dan file unggahan) ada di volume Docker `minigame-cms-data`. 
 Alur di billboard berjalan tanpa operator:
 
 - Pengunjung memindai QR Pemain 1 atau 2, mengisi nama, lalu menekan **Gabung**. Tema di HP mengikuti tema billboard.
+- Kontroler dipakai dengan HP tegak (portrait). Di Android, orientasi dikunci tegak saat menekan Gabung; di iPhone, kalau HP dimiringkan muncul layar "Putar HP ke posisi tegak". Zoom (ketuk dua kali/cubit) dimatikan supaya kontroler tidak bergeser.
 - Begitu 2 pemain terhubung, ronde mulai setelah 3 detik (bisa diatur di CMS). Pemain yang datang sendirian menunggu pemain kedua, atau bisa menekan **Main sendiri lawan Bot** di HP-nya. Bot tidak pernah mulai otomatis. Nama Bot diatur di CMS.
 - Begitu slot Pemain 1 atau 2 terisi, QR slot itu disembunyikan (diganti tanda ✓). Memindai QR slot yang sudah terisi, misalnya dari foto, ditolak.
 - Setelah layar hasil, kedua pemain dikeluarkan dan kode ruang serta QR berganti. Pemain yang mau main lagi harus scan ulang QR yang baru; link dan kode lama tidak berlaku.
@@ -93,6 +94,6 @@ Gambar, suara, teks, poin, peluang item, dan aturan ronde diatur lewat CMS di fo
 
 - `server.js`: server file statis, halaman billboard (`/s/<link>`), pembuat QR (`/qr.svg`), ruang WebSocket (1 layar + 2 pemain, sambung ulang otomatis), filter nama, dan penerus config/file dari CMS (`/config.json?link=…`, `/cms/uploads/*`).
 - `public/host.html`: layar besar (lobi, permainan, hasil, lawan Bot pilihan pemain).
-- `public/play.html`: kontroler HP (landscape, tombol kiri/kanan, getar saat kena bom, indikator ping).
+- `public/play.html`: kontroler HP (portrait, tombol kiri/kanan, getar saat kena bom, indikator ping).
 - `public/sprites.js`: aset placeholder gaya "A + C".
 - `public/defaults.js`: config bawaan dan penggabung config dari CMS.
