@@ -15,17 +15,38 @@ npm start
 
 Buka `http://localhost:3000` di layar besar. Supaya HP bisa ikut main lewat jaringan lokal, laptop dan HP harus di WiFi yang sama, dan layar besar dibuka lewat alamat IP laptop (misalnya `http://192.168.1.20:3000`), bukan `localhost`, karena QR memakai alamat yang sedang dibuka.
 
-## Deploy online (disarankan untuk venue)
+## Deploy (server sekarang: VPS 103.150.227.194)
 
-Server ini satu proses Node.js biasa dengan WebSocket, jadi bisa dipasang di layanan seperti Render, Railway, Fly.io, atau VPS. Pengaturan:
+| | Alamat |
+| --- | --- |
+| Game (layar besar) | http://103.150.227.194:8090/ |
+| Link billboard | http://103.150.227.194:8090/s/&lt;token&gt; (dibuat di CMS) |
+| HP pemain | http://103.150.227.194:8090/play |
+| CMS | http://103.150.227.194:8091/ |
 
-- Build command: `npm install`
-- Start command: `npm start`
-- Port: otomatis dari variabel `PORT`
+Game dan CMS berjalan sebagai container Docker (`minigame-fe` dan `minigame-cms`) dengan port sendiri, sehingga aplikasi lain di server (koperasiesdm.id dan lainnya di port 80/443) tidak tersentuh. Konfigurasinya ada di `deploy/vps/`.
 
-Setelah online, buka alamatnya di layar besar. Kode QR akan otomatis memakai alamat itu.
+**CI/CD:** cukup `git push` ke `main` di repo ini atau repo CMS. Cron di server menjalankan `deploy/vps/autodeploy.sh` setiap menit: kalau ada commit baru, app tersebut di-build ulang, ditunggu sampai sehat, dan otomatis dikembalikan ke versi sebelumnya kalau gagal. Log ada di `~/minigame/autodeploy.log` di server.
 
-Catatan: layanan gratis kadang "tidur" saat tidak dipakai. Buka halamannya beberapa menit sebelum acara, atau pakai paket berbayar yang selalu menyala.
+Perintah berguna di server (`ssh sochuk@103.150.227.194`):
+
+```
+tail -f ~/minigame/autodeploy.log                       # riwayat deploy
+docker logs -f minigame-fe                              # log game
+docker exec minigame-cms cat /app/data/admin-password.txt   # password admin CMS
+```
+
+Data CMS (database dan file unggahan) ada di volume Docker `minigame-cms-data`. Untuk backup: `docker run --rm -v minigame-cms-data:/d -v $PWD:/b alpine tar czf /b/cms-backup.tgz -C /d .`
+
+`deploy/docker-compose.yml`, `deploy/deploy.sh`, dan `Jenkinsfile` adalah alternatif untuk server primgas (di belakang nginx di `/minigame/`, dideploy Jenkins). Belum dipakai karena disk server itu hampir penuh.
+
+### Variabel lingkungan
+
+| Variabel | Fungsi |
+| --- | --- |
+| `PORT` | Port server (default 3000) |
+| `CMS_URL` | Alamat CMS (default `http://localhost:4000`; kosongkan untuk tanpa CMS) |
+| `BASE_PATH` | Sub-path kalau dilayani di belakang reverse proxy, misalnya `/minigame` |
 
 ## Pasang di billboard
 
