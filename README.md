@@ -42,15 +42,17 @@ Tombol operator di layar besar:
 
 Tambahkan `?round=15` di alamat layar besar untuk ronde uji 15 detik.
 
-## Mengubah aturan dan aset
+## Mengubah aturan dan aset (CMS)
 
-- Poin, durasi, kecepatan, dan peluang tiap item ada di blok `CFG` di awal skrip `public/host.html`.
-- Semua gambar placeholder ada di `public/sprites.js`. Tiap fungsi mengembalikan SVG; ganti isinya dengan gambar dari tim desain (SVG atau PNG) tanpa mengubah logika game.
-- Nama game dan teks ada langsung di `public/host.html` dan `public/play.html`.
+Gambar, suara, teks, poin, peluang item, dan aturan ronde diatur lewat CMS di folder `../tangkapsegarnya-cms` (lihat README di sana). Server game mengambil config dari `CMS_URL` (default `http://localhost:4000`) dan menyimpan salinannya di `.cms-cache/`, jadi game tetap jalan dengan config terakhir walaupun CMS mati. Tanpa CMS sama sekali, game memakai config bawaan di `public/defaults.js`.
+
+- Config bawaan: `public/defaults.js` (salinannya ada di `tangkapsegarnya-cms/defaults.json`, samakan kalau mengubah salah satunya).
+- Gambar bawaan: `public/sprites.js`.
 
 ## Struktur
 
-- `server.js`: server file statis, pembuat QR (`/qr.svg`), dan ruang WebSocket (1 layar + 2 pemain, sambung ulang otomatis).
+- `server.js`: server file statis, pembuat QR (`/qr.svg`), ruang WebSocket (1 layar + 2 pemain, sambung ulang otomatis), dan penerus config/file dari CMS (`/config.json`, `/cms/uploads/*`).
 - `public/host.html`: layar besar (lobi, permainan, hasil).
 - `public/play.html`: kontroler HP (landscape, tombol kiri/kanan, getar saat kena bom, indikator ping).
 - `public/sprites.js`: aset placeholder gaya "A + C".
+- `public/defaults.js`: config bawaan dan penggabung config dari CMS.

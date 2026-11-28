@@ -56,6 +56,7 @@ canvas{position:absolute;inset:0;width:1920px;height:1080px}
 .brk{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;font-size:34px;font-weight:600;font-variant-numeric:tabular-nums}
 .brk img{width:64px;height:64px}
 .brk span:last-child{font-weight:700}
+.rcard.many .big{font-size:110px}.rcard.many .brk{font-size:26px;grid-template-columns:48px 1fr auto}.rcard.many .brk img{width:48px;height:48px}
 #fsbtn{position:absolute;right:30px;bottom:24px;font:600 24px "Fredoka",sans-serif;border:5px solid var(--ink);border-radius:999px;background:#fff;padding:8px 24px;cursor:pointer;color:var(--ink)}
 </style>
 </head>
@@ -64,8 +65,8 @@ canvas{position:absolute;inset:0;width:1920px;height:1080px}
   <canvas id="cv" width="1920" height="1080"></canvas>
 
   <div id="lobby" class="layer">
-    <div class="title">Tangkap Segarnya!</div>
-    <div class="sub">Pindai QR dengan HP kamu untuk ikut main</div>
+    <div class="title" id="ttitle">Tangkap Segarnya!</div>
+    <div class="sub" id="lobbysub">Pindai QR dengan HP kamu untuk ikut main</div>
     <div class="qcards">
       <div class="qcard card" id="q1"><img id="qr1" alt="QR Pemain 1"><div class="who" style="color:var(--p1)">PEMAIN 1</div><div class="st" id="st1">Menunggu pemain…</div></div>
       <div class="qcard card" id="q2"><img id="qr2" alt="QR Pemain 2"><div class="who" style="color:var(--p2)">PEMAIN 2</div><div class="st" id="st2">Menunggu pemain…</div></div>
@@ -96,22 +97,15 @@ canvas{position:absolute;inset:0;width:1920px;height:1080px}
 </div>
 
 <script src="/sprites.js"></script>
+<script src="/defaults.js"></script>
 <script>
-// ===================== CONFIG (ubah di sini) =====================
-const CFG = {
-  roundSeconds: 60,
-  resultsSeconds: 12,
-  autoStartDelay: 3,          // detik setelah 2 pemain terhubung
-  points: { water: 10, fruit: 5, flavor: 20, bomb: -15 },
-  stunSeconds: 1.2,
-  catcherSpeed: 1150,         // px per detik (layar 1920 lebar)
-  spawnStart: 0.6, spawnEnd: 0.3,   // jeda antar item (detik), makin cepat menjelang akhir
-  fallStart: 380, fallEnd: 640,     // kecepatan jatuh (px/detik)
-  weights: { water: 34, orange: 10, straw: 10, apple: 10, grape: 10, flavor: 8, bomb: 18 },
-};
-{ const qs = new URLSearchParams(location.search); if (+qs.get('round') > 0) CFG.roundSeconds = +qs.get('round'); }
-const FRUITS = ['orange', 'straw', 'apple', 'grape'];
+// ===================== CONFIG =====================
+// Rules, items, texts and assets come from the CMS (via /config.json); defaults live in /defaults.js.
+const CFG = { ...TS_DEFAULTS.rules };
+let CONF = TS_mergeConfig({}), CONF_JSON = '', ITEMS = [];
+const ROUND_OVERRIDE = (() => { const v = +new URLSearchParams(location.search).get('round'); return v > 0 ? v : 0; })();
 const W = 1920, H = 1080;
+const fmtPts = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 
 // ===================== stage scaling =====================
 const stage = document.getElementById('stage');
@@ -121,13 +115,54 @@ const $ = (id) => document.getElementById(id);
 function toggleFs() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.(); }
 $('fsbtn').onclick = () => { toggleFs(); audio(); };
 
-// ===================== images =====================
+// ===================== images & config =====================
 const IMG = {};
-function loadImg(key, svgStr) { return new Promise(r => { const i = new Image(); i.onload = () => r(); i.onerror = () => r(); i.src = SPR.url(svgStr); IMG[key] = i; }); }
-const ready = Promise.all([
-  ...['water', 'flavor', 'orange', 'straw', 'apple', 'grape', 'bomb'].map(k => loadImg(k, SPR[k]())),
-  loadImg('c1', SPR.catcher(1)), loadImg('c2', SPR.catcher(2)), loadImg('bg', SPR.background())
-]);
+function loadSrc(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; }); }
+async function loadAsset(url, fallbackSvg) {
+  if (url) { const i = await loadSrc(url); if (i) return i; }
+  return fallbackSvg ? loadSrc(SPR.url(fallbackSvg)) : null;
+}
+const BUILTIN = ['water', 'flavor', 'orange', 'straw', 'apple', 'grape', 'bomb'];
+function builtinSprite(it) { if (!BUILTIN.includes(it.sprite)) return null; return it.sprite === 'bomb' ? SPR.bomb(String(it.points).replace('-', '−')) : SPR[it.sprite](); }
+function loadSound(url) { if (!url) return null; const a = new Audio(url); a.preload = 'auto'; return a; }
+let SND = {}, music = null;
+async function applyConfig(conf) {
+  const [items, c1, c2, bg] = await Promise.all([
+    Promise.all(conf.items.map(async it => ({ ...it, img: await loadAsset(it.image, builtinSprite(it)) }))),
+    loadAsset(conf.assets.catcher1, SPR.catcher(1)), loadAsset(conf.assets.catcher2, SPR.catcher(2)), loadAsset(conf.assets.background, SPR.background())
+  ]);
+  const usable = items.filter(i => i.img);
+  if (!usable.length) return false;
+  CONF = conf; ITEMS = usable; IMG.c1 = c1; IMG.c2 = c2; IMG.bg = bg;
+  Object.assign(CFG, conf.rules); if (ROUND_OVERRIDE) CFG.roundSeconds = ROUND_OVERRIDE;
+  $('ttitle').textContent = conf.texts.title; $('lobbysub').textContent = conf.texts.lobbySubtitle;
+  document.title = conf.texts.title + ' · Layar Utama';
+  if (music) music.pause();
+  SND = { normal: loadSound(conf.sounds.normal), bonus: loadSound(conf.sounds.bonus), bomb: loadSound(conf.sounds.bomb) };
+  music = loadSound(conf.sounds.music); if (music) { music.loop = true; music.volume = 0.5; }
+  return true;
+}
+// re-check the CMS while idle in the lobby so operator changes show up without reloading the big screen
+let refreshing = false;
+async function refreshConfig() {
+  if (game.phase !== 'lobby' || refreshing) return;
+  refreshing = true;
+  try {
+    const r = await fetch('/config.json', { cache: 'no-store' }); if (!r.ok) return;
+    const conf = TS_mergeConfig(await r.json()), js = JSON.stringify(conf);
+    if (js === CONF_JSON || game.phase !== 'lobby') return;
+    if (await applyConfig(conf)) { CONF_JSON = js; onPlayers(); console.log('Config CMS diperbarui'); }
+  } catch {} finally { refreshing = false; }
+}
+// draw an image inside a box, keeping its aspect ratio (contain, bottom-aligned)
+function drawFit(img, x, y, w, h) {
+  const k = Math.min(w / img.width, h / img.height), dw = img.width * k, dh = img.height * k;
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh), dw, dh);
+}
+function drawCover(img, x, y, w, h) {
+  const k = Math.max(w / img.width, h / img.height), dw = img.width * k, dh = img.height * k;
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+}
 
 // ===================== sound (simple beeps) =====================
 let AC = null;
@@ -140,6 +175,12 @@ function beep(freq, dur = 0.12, type = 'sine', vol = 0.15, slide = 0) {
   o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + dur);
 }
 const SFX = { water: () => beep(660, .12, 'triangle', .18, 220), fruit: () => beep(520, .1, 'sine', .2, 160), flavor: () => { beep(784, .12, 'triangle', .2); setTimeout(() => beep(1046, .18, 'triangle', .2), 90); }, bomb: () => beep(140, .4, 'sawtooth', .25, -90), tick: () => beep(880, .08, 'square', .08), go: () => beep(1046, .3, 'triangle', .2) };
+function playSfx(it) {
+  const a = SND[it.type];
+  if (a) { try { const c = a.cloneNode(); c.volume = 0.8; c.play().catch(() => {}); } catch {} return; }
+  if (it.type === 'bomb') SFX.bomb(); else if (it.type === 'bonus') SFX.flavor(); else if (it.sprite === 'water') SFX.water(); else SFX.fruit();
+}
+function syncMusic() { if (!music) return; if (game.phase === 'play') music.play().catch(() => {}); else { music.pause(); if (game.phase === 'lobby') music.currentTime = 0; } }
 addEventListener('pointerdown', audio);
 
 // ===================== network =====================
@@ -182,7 +223,7 @@ addEventListener('keyup', (e) => { if (KEYS[e.code]) { const [s, k] = KEYS[e.cod
 // ===================== game state =====================
 const game = { phase: 'lobby', t: 0, timeLeft: CFG.roundSeconds, items: [], fx: [], spawnT: 0, autoT: null, resultsT: 0, countT: 0, lastSec: null, shake: 0, forced: false };
 const CW = 300, CH = 169, CY = H - 30 - CH;
-function newPlayer(s) { return { x: s === 1 ? W * 0.3 - CW / 2 : W * 0.7 - CW / 2, score: 0, stun: 0, counts: { water: 0, fruit: 0, flavor: 0, bomb: 0 }, flash: 0 }; }
+function newPlayer(s) { return { x: s === 1 ? W * 0.3 - CW / 2 : W * 0.7 - CW / 2, score: 0, stun: 0, counts: {}, flash: 0 }; }
 const P = { 1: newPlayer(1), 2: newPlayer(2) };
 function nameOf(s) { return players[s]?.name || ('Pemain ' + s); }
 function active(s) { return !!players[s] || game.forced; }
@@ -197,7 +238,7 @@ function onPlayers() {
     const both = players[1]?.online && players[2]?.online;
     clearTimeout(game.autoT);
     if (both) { $('lobbymsg').textContent = `Bersiap! Mulai dalam ${CFG.autoStartDelay} detik…`; game.autoT = setTimeout(() => startCountdown(false), CFG.autoStartDelay * 1000); }
-    else $('lobbymsg').textContent = 'Ronde 60 detik dimulai otomatis saat kedua pemain siap';
+    else $('lobbymsg').textContent = `Ronde ${CFG.roundSeconds} detik dimulai otomatis saat kedua pemain siap`;
   }
   for (const s of [1, 2]) sendState(s);
 }
@@ -207,7 +248,7 @@ function setPhase(ph) {
   game.phase = ph;
   $('lobby').hidden = ph !== 'lobby'; $('hud').hidden = !(ph === 'play' || ph === 'count'); $('count').hidden = ph !== 'count'; $('results').hidden = ph !== 'results';
   $('hint').hidden = ph !== 'lobby'; $('fsbtn').hidden = ph !== 'lobby';
-  showNet(); for (const s of [1, 2]) sendState(s);
+  showNet(); syncMusic(); for (const s of [1, 2]) sendState(s);
 }
 function startCountdown(forced) {
   if (game.phase !== 'lobby') return;
@@ -224,33 +265,37 @@ function endRound() {
   for (const s of [1, 2]) {
     const p = P[s], c = p.counts, win = (s === 1 ? a > b : b > a);
     $('r' + s).classList.toggle('win', win);
+    const groups = [...new Set(ITEMS.map(i => i.group))];
+    $('r' + s).classList.toggle('many', groups.length > 4);
     $('r' + s).innerHTML = `<div class="who" style="color:var(--p${s})">${esc(nameOf(s)).toUpperCase()}</div><div class="big">${p.score}</div>
-      ${row('water', c.water, c.water * CFG.points.water)}${row('orange', c.fruit, c.fruit * CFG.points.fruit)}${row('flavor', c.flavor, c.flavor * CFG.points.flavor)}${row('bomb', c.bomb, c.bomb * CFG.points.bomb)}`;
+      ${groups.map(g => row(ITEMS.find(i => i.group === g).img.src, g, c[g]?.n || 0, c[g]?.pts || 0)).join('')}`;
     toPlayer(s, { t: 'result', score: p.score, other: s === 1 ? b : a, outcome: a === b ? 'tie' : (win ? 'win' : 'lose') });
   }
   SFX.flavor();
 }
-function row(k, n, pts) { return `<div class="brk"><img src="${IMG[k].src}" alt=""><span>× ${n}</span><span>${pts >= 0 ? '+' : '−'}${Math.abs(pts)}</span></div>`; }
+function row(src, group, n, pts) { return `<div class="brk"><img src="${esc(src)}" alt="${esc(group)}" title="${esc(group)}"><span>× ${n}</span><span>${fmtPts(pts)}</span></div>`; }
 function toLobby() {
   sendWS({ t: 'kick', slots: [1, 2] });
   game.forced = false; game.items = []; game.fx = [];
-  setPhase('lobby'); onPlayers();
+  setPhase('lobby'); onPlayers(); refreshConfig();
 }
 function sendState(s) {
   if (!players[s]) return;
   toPlayer(s, { t: 'state', phase: game.phase, score: P[s].score, time: Math.ceil(game.timeLeft), stun: P[s].stun > 0, other: !!players[3 - s]?.online });
 }
 
-function pickKind() {
-  const w = { ...CFG.weights }; const prog = 1 - game.timeLeft / CFG.roundSeconds; w.bomb = Math.round(w.bomb * (1 + prog * 0.4));
-  let tot = 0; for (const k in w) tot += w[k];
-  let r = Math.random() * tot; for (const k in w) { r -= w[k]; if (r <= 0) return k; } return 'water';
+function pickItem() {
+  const prog = 1 - game.timeLeft / CFG.roundSeconds;
+  const w = ITEMS.map(it => it.type === 'bomb' ? it.weight * (1 + prog * 0.4) : it.weight);
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < ITEMS.length; i++) { r -= w[i]; if (r <= 0) return ITEMS[i]; }
+  return ITEMS[0];
 }
 function spawn() {
-  const kind = pickKind(); const prog = 1 - game.timeLeft / CFG.roundSeconds;
-  const size = kind === 'water' || kind === 'flavor' ? 130 : kind === 'bomb' ? 120 : 110;
-  const speed = CFG.fallStart + (CFG.fallEnd - CFG.fallStart) * prog + (Math.random() * 120 - 60) + (kind === 'flavor' ? 80 : 0);
-  game.items.push({ kind, x: 90 + Math.random() * (W - 180), y: -size, size, speed, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 2.2 });
+  const def = pickItem(); const prog = 1 - game.timeLeft / CFG.roundSeconds;
+  const size = def.size;
+  const speed = CFG.fallStart + (CFG.fallEnd - CFG.fallStart) * prog + (Math.random() * 120 - 60) + (def.type === 'bonus' ? 80 : 0);
+  game.items.push({ def, x: 90 + Math.random() * (W - 180), y: -size, size, speed, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 2.2 });
 }
 function addFx(x, y, text, color) { game.fx.push({ x, y, text, color, life: 1 }); }
 function splash(x, y, color) { for (let i = 0; i < 12; i++) { const a = Math.random() * Math.PI * 2, v = 200 + Math.random() * 300; game.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 250, r: 6 + Math.random() * 8, color, life: .7, dot: true }); } }
@@ -303,18 +348,15 @@ function update(dt) {
   for (const s of [1, 2]) if (P[s].flash > 0) P[s].flash -= dt;
 }
 function catchItem(s, it) {
-  const p = P[s]; const cx = p.x + CW / 2, cy = CY;
-  if (it.kind === 'bomb') {
-    p.score += CFG.points.bomb; p.counts.bomb++; p.stun = CFG.stunSeconds; game.shake = 0.35;
-    addFx(cx, cy - 40, `${CFG.points.bomb}`.replace('-', '−'), '#ff6b5b'); splash(cx, cy, '#2b2f3a'); SFX.bomb();
+  const p = P[s], d = it.def; const cx = p.x + CW / 2, cy = CY;
+  p.score += d.points;
+  const g = p.counts[d.group] || (p.counts[d.group] = { n: 0, pts: 0 }); g.n++; g.pts += d.points;
+  addFx(cx, cy - 40, fmtPts(d.points), d.type === 'bomb' || d.points < 0 ? '#ff6b5b' : d.type === 'bonus' ? '#ffe14d' : '#ffffff');
+  playSfx(d);
+  if (d.type === 'bomb') {
+    p.stun = CFG.stunSeconds; game.shake = 0.35; splash(cx, cy, d.color);
     toPlayer(s, { t: 'hit' });
-  } else {
-    const key = FRUITS.includes(it.kind) ? 'fruit' : it.kind; const pts = CFG.points[key];
-    p.score += pts; p.counts[key]++; p.flash = 0.25;
-    addFx(cx, cy - 40, '+' + pts, key === 'flavor' ? '#ffe14d' : '#ffffff');
-    splash(cx, cy + 10, key === 'water' ? '#4fc3f7' : key === 'flavor' ? '#ff3d7f' : '#ffb347');
-    SFX[key]();
-  }
+  } else { p.flash = 0.25; splash(cx, cy + 10, d.color); }
   $('s' + s).textContent = p.score; sendState(s);
 }
 
@@ -323,13 +365,13 @@ const cv = $('cv'), ctx = cv.getContext('2d');
 function draw() {
   ctx.save();
   if (game.shake > 0) { ctx.translate((Math.random() - .5) * 24 * game.shake, (Math.random() - .5) * 24 * game.shake); }
-  if (IMG.bg?.complete) ctx.drawImage(IMG.bg, -20, -20, W + 40, H + 40);
+  if (IMG.bg) drawCover(IMG.bg, -20, -20, W + 40, H + 40);
   if (game.phase === 'play' || game.phase === 'count') {
     for (const it of game.items) {
       ctx.save(); ctx.translate(it.x, it.y);
-      if (it.kind === 'flavor') { const g = ctx.createRadialGradient(0, 0, 10, 0, 0, it.size * .85); g.addColorStop(0, '#ffe14dcc'); g.addColorStop(1, '#ffe14d00'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, it.size * .85, 0, 7); ctx.fill(); }
+      if (it.def.type === 'bonus') { const g = ctx.createRadialGradient(0, 0, 10, 0, 0, it.size * .85); g.addColorStop(0, '#ffe14dcc'); g.addColorStop(1, '#ffe14d00'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, it.size * .85, 0, 7); ctx.fill(); }
       ctx.rotate(Math.sin(it.rot) * 0.35);
-      ctx.drawImage(IMG[it.kind], -it.size / 2, -it.size / 2, it.size, it.size); ctx.restore();
+      drawFit(it.def.img, -it.size / 2, -it.size / 2, it.size, it.size); ctx.restore();
     }
     for (const s of [1, 2]) {
       if (!(players[s] || game.forced)) continue;
@@ -337,7 +379,7 @@ function draw() {
       ctx.save();
       if (p.stun > 0) { ctx.globalAlpha = 0.55; ctx.filter = 'grayscale(0.7)'; }
       const bounce = p.flash > 0 ? Math.sin(p.flash * 25) * 6 : 0;
-      ctx.drawImage(IMG['c' + s], p.x, CY + bounce, CW, CH);
+      drawFit(IMG['c' + s], p.x, CY + bounce, CW, CH);
       ctx.restore();
       ctx.font = '600 30px Fredoka, Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 8; ctx.strokeStyle = '#17324d'; ctx.fillStyle = '#fff';
       const label = nameOf(s); ctx.strokeText(label, p.x + CW / 2, CY - 10); ctx.fillText(label, p.x + CW / 2, CY - 10);
@@ -364,7 +406,12 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   update(dt); stepFx(dt); draw(); requestAnimationFrame(loop);
 }
-ready.then(() => { setPhase('lobby'); connect(); requestAnimationFrame(loop); });
+TS_loadConfig().then(async (conf) => {
+  if (!(await applyConfig(conf))) { conf = TS_mergeConfig({}); await applyConfig(conf); }
+  CONF_JSON = JSON.stringify(conf);
+  setPhase('lobby'); connect(); requestAnimationFrame(loop);
+});
+setInterval(refreshConfig, 15000);
 // state heartbeat to phones (keeps timers in sync)
 setInterval(() => { if (game.phase === 'play') for (const s of [1, 2]) sendState(s); }, 1000);
 </script>

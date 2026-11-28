@@ -56,12 +56,12 @@
       <path d="M50 22 Q52 12 58 8" fill="none" ${stem}/>
       <path d="M54 18 Q68 6 80 14 Q70 26 54 18Z" fill="${c.f(P.leaf, '#b6ffc0')}"${c.s}/>
       ${[[34, 34], [50, 32], [66, 34], [42, 50], [58, 50], [34, 64], [66, 64], [50, 66], [42, 80], [58, 80], [50, 92]].reverse().map(([x, y]) => `<circle cx="${x}" cy="${y - 2}" r="10" fill="${c.f(P.grape, P.grapeL)}" stroke="${P.ink}" stroke-width="3"/>${c.hi(x - 3, y - 6, 2.5, 1.6, -30)}`).join('')}`),
-    bomb: () => svg('0 0 100 100', 200, 200, c => `
+    bomb: (label = '−15') => svg('0 0 100 100', 200, 200, c => `
       <circle cx="48" cy="60" r="32" fill="${c.f(P.bomb, P.bombL)}"${c.s}/>
       <rect x="40" y="22" width="16" height="10" rx="2" fill="${c.f(P.bomb, P.bombL)}"${c.s}/>
       <path d="M48 22 Q50 10 64 12" fill="none" ${stem}/>
       <polygon points="68,2 71,9 78,8 73,14 77,20 70,18 67,25 64,18 57,19 62,13 58,7 65,9" fill="${P.star}" stroke="${P.ink}" stroke-width="2" stroke-linejoin="round"/>
-      <text x="48" y="68" text-anchor="middle" font-size="16" font-weight="900" fill="#ffffff" opacity=".85" font-family="Arial,sans-serif">−15</text>
+      <text x="48" y="68" text-anchor="middle" font-size="16" font-weight="900" fill="#ffffff" opacity=".85" font-family="Arial,sans-serif">${label}</text>
       ${c.hi(34, 46, 7, 4, -35)}`),
     catcher: (who) => svg('0 0 160 90', 320, 180, c => {
       const col = who === 1 ? P.p1 : P.p2, colL = who === 1 ? P.p1L : P.p2L;

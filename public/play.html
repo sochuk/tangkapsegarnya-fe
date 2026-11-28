@@ -63,7 +63,7 @@ input{font:600 22px "Fredoka",Arial,sans-serif;padding:12px 14px;border:3px soli
 
 <div id="join" class="screen">
   <form class="card" id="jform" autocomplete="off">
-    <div class="title">Tangkap Segarnya!</div>
+    <div class="title" id="jtitle">Tangkap Segarnya!</div>
     <div class="slotpick" id="slotpick" hidden><span id="slotlabel">Kamu Pemain 1</span></div>
     <label id="codewrap">Kode ruang (lihat di layar besar)<input id="jcode" maxlength="4" inputmode="text" autocapitalize="characters" placeholder="ABCD"></label>
     <label>Nama kamu<input id="jname" maxlength="14" placeholder="Contoh: Rina"></label>
@@ -85,11 +85,20 @@ input{font:600 22px "Fredoka",Arial,sans-serif;padding:12px 14px;border:3px soli
 
 <div id="rotate" class="over"><div><div class="phoneico"></div><div class="big">Putar HP kamu</div>Main lebih enak dengan posisi landscape</div></div>
 <div id="recon" class="over" hidden><div><div class="big">Menyambung ulang…</div>Tunggu sebentar, jangan tutup halaman ini</div></div>
-<div id="done" class="over" hidden><div class="card"><div class="title" style="font-size:30px">Terima kasih sudah main!</div><div id="donemsg">Skor kamu: 0</div><button class="btn" type="button" id="again">Main lagi</button></div></div>
+<div id="done" class="over" hidden><div class="card"><div class="title" style="font-size:30px" id="thanks">Terima kasih sudah main!</div><div id="donemsg">Skor kamu: 0</div><button class="btn" type="button" id="again">Main lagi</button></div></div>
 
 <script src="/sprites.js"></script>
+<script src="/defaults.js"></script>
 <script>
-document.getElementById('bg').src = SPR.url(SPR.background()).replace('preserveAspectRatio%3D%22none%22', 'preserveAspectRatio%3D%22xMidYMax%20slice%22');
+const defaultBg = SPR.url(SPR.background()).replace('preserveAspectRatio%3D%22none%22', 'preserveAspectRatio%3D%22xMidYMax%20slice%22');
+document.getElementById('bg').src = defaultBg;
+TS_loadConfig().then((conf) => {
+  const bg = conf.assets.phoneBackground || conf.assets.background;
+  if (bg) { const el = document.getElementById('bg'); el.onerror = () => { el.onerror = null; el.src = defaultBg; }; el.src = bg; }
+  document.getElementById('jtitle').textContent = conf.texts.title;
+  document.getElementById('thanks').textContent = conf.texts.thanks;
+  document.title = conf.texts.title + ' · Kontroler';
+});
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 let code = (q.get('r') || '').toUpperCase(), wantSlot = Number(q.get('p')) || 0;
