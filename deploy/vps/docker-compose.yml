@@ -1,0 +1,39 @@
+# Tangkap Segarnya! (game + CMS) on a standalone VPS, with their own ports so nothing else on the
+# server is touched. Layout on the server (see autodeploy.sh):
+#   ~/minigame/fe   = clone of sochuk/tangkapsegarnya-fe   (this file lives in fe/deploy/vps/)
+#   ~/minigame/cms  = clone of sochuk/tangkapsegarnya-cms
+# One replica each on purpose: game rooms live in memory, the CMS database is one SQLite file.
+name: minigame
+
+x-common: &common
+  restart: unless-stopped
+  mem_limit: 256m
+  stop_grace_period: 10s
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  game:
+    <<: *common
+    build: { context: ../.., dockerfile: Dockerfile }
+    image: minigame-fe:latest
+    container_name: minigame-fe
+    ports: ["${GAME_PORT:-8090}:3000"]
+    environment:
+      CMS_URL: http://cms:4000
+    volumes: [cache:/app/.cms-cache]   # last known config + assets, used if the CMS is down
+
+  cms:
+    <<: *common
+    build: { context: ../../../cms, dockerfile: Dockerfile }
+    image: minigame-cms:latest
+    container_name: minigame-cms
+    ports: ["${CMS_PORT:-8091}:4000"]
+    environment:
+      GAME_URL: ${GAME_URL:-http://103.150.227.194:8090}   # public game address, used for billboard links
+    volumes: [data:/app/data]          # cms.db + admin-password.txt — keep this volume!
+
+volumes:
+  cache: { name: minigame-fe-cache }
+  data: { name: minigame-cms-data }
