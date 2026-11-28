@@ -57,6 +57,10 @@ canvas{position:absolute;inset:0;width:1920px;height:1080px}
 .brk img{width:64px;height:64px}
 .brk span:last-child{font-weight:700}
 .rcard.many .big{font-size:110px}.rcard.many .brk{font-size:26px;grid-template-columns:48px 1fr auto}.rcard.many .brk img{width:48px;height:48px}
+#blocked{display:grid;place-items:center;background:#0b2a45;z-index:20}
+#blocked .card{padding:60px 80px;text-align:center;display:grid;gap:20px;max-width:1200px}
+#blocked .big{font-size:64px;font-weight:700}
+#blocked .msg{font-size:36px;font-weight:600}
 #fsbtn{position:absolute;right:30px;bottom:24px;font:600 24px "Fredoka",sans-serif;border:5px solid var(--ink);border-radius:999px;background:#fff;padding:8px 24px;cursor:pointer;color:var(--ink)}
 </style>
 </head>
@@ -91,6 +95,7 @@ canvas{position:absolute;inset:0;width:1920px;height:1080px}
     <div class="sub" id="rnext">Kembali ke lobi dalam 12 detik</div>
   </div>
 
+  <div id="blocked" class="layer" hidden><div class="card"><div class="big">Game tidak tersedia</div><div class="msg" id="blockedmsg">Link tidak aktif.</div><div class="sub" style="font-size:26px">Hubungi pemilik kampanye. Halaman ini mengecek ulang setiap menit.</div></div></div>
   <div id="net">Menghubungkan…</div>
   <button id="fsbtn" type="button">Layar penuh (F)</button>
   <div id="hint">Operator: Spasi = mulai / lewati · F = layar penuh · Uji tanpa HP: A/D untuk P1, ←/→ untuk P2</div>
@@ -106,6 +111,8 @@ let CONF = TS_mergeConfig({}), CONF_JSON = '', ITEMS = [];
 const ROUND_OVERRIDE = (() => { const v = +new URLSearchParams(location.search).get('round'); return v > 0 ? v : 0; })();
 const W = 1920, H = 1080;
 const fmtPts = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
+// billboard share link (/s/<token>) from the CMS; empty = default theme (operator / testing)
+const LINK = (location.pathname.match(/^\/s\/([A-Za-z0-9_-]{8,40})\/?$/) || [])[1] || '';
 
 // ===================== stage scaling =====================
 const stage = document.getElementById('stage');
@@ -148,8 +155,10 @@ async function refreshConfig() {
   if (game.phase !== 'lobby' || refreshing) return;
   refreshing = true;
   try {
-    const r = await fetch('/config.json', { cache: 'no-store' }); if (!r.ok) return;
-    const conf = TS_mergeConfig(await r.json()), js = JSON.stringify(conf);
+    const res = await TS_fetchConfig(LINK);
+    if (res.blocked) { location.reload(); return; } // link disabled/expired in the CMS → show the blocked screen
+    if (!res.conf) return;
+    const conf = res.conf, js = JSON.stringify(conf);
     if (js === CONF_JSON || game.phase !== 'lobby') return;
     if (await applyConfig(conf)) { CONF_JSON = js; onPlayers(); console.log('Config CMS diperbarui'); }
   } catch {} finally { refreshing = false; }
@@ -184,24 +193,25 @@ function syncMusic() { if (!music) return; if (game.phase === 'play') music.play
 addEventListener('pointerdown', audio);
 
 // ===================== network =====================
-let ws = null, code = sessionStorage.getItem('tsCode') || null, netOK = false;
+const CODE_KEY = 'tsCode_' + (LINK || 'default');
+let ws = null, code = (() => { try { return localStorage.getItem(CODE_KEY); } catch { return null; } })(), netOK = false;
 const players = { 1: null, 2: null };
 function sendWS(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function toPlayer(slot, msg) { sendWS({ t: 'toPlayer', slot, msg }); }
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-  ws.onopen = () => { sendWS({ t: 'host', code }); };
+  ws.onopen = () => { sendWS({ t: 'host', code, link: LINK }); };
   ws.onclose = () => { netOK = false; showNet(); setTimeout(connect, 1000); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.t === 'room') { netOK = true; showNet(); if (m.code !== code) { code = m.code; sessionStorage.setItem('tsCode', code); } renderLobbyCodes(); }
+    if (m.t === 'room') { netOK = true; showNet(); if (m.code !== code) { code = m.code; try { localStorage.setItem(CODE_KEY, code); } catch {} } renderLobbyCodes(); }
     if (m.t === 'players') { for (const s of [1, 2]) players[s] = m.players[s]; onPlayers(); }
     if (m.t === 'joined') { sendState(m.slot); }
     if (m.t === 'in') { input[m.slot].remote = m.dir; }
   };
 }
 function showNet() { const n = $('net'); n.textContent = netOK ? 'Server terhubung' : 'Menyambung ulang ke server…'; n.classList.toggle('bad', !netOK); n.hidden = netOK && game.phase !== 'lobby'; }
-function joinURL(slot) { return `${location.origin}/play?r=${code}&p=${slot}`; }
+function joinURL(slot) { return `${location.origin}/play?r=${code}&p=${slot}` + (LINK ? `&t=${LINK}` : ''); }
 function renderLobbyCodes() {
   $('code').textContent = code; $('joinhost').textContent = location.host + '/play';
   $('qr1').src = `/qr.svg?c=0a7cff&text=${encodeURIComponent(joinURL(1))}`;
@@ -210,7 +220,7 @@ function renderLobbyCodes() {
 
 // ===================== input =====================
 const input = { 1: { remote: 0, kL: false, kR: false }, 2: { remote: 0, kL: false, kR: false } };
-function dirOf(s) { const i = input[s]; const k = (i.kR ? 1 : 0) - (i.kL ? 1 : 0); return k || i.remote; }
+function dirOf(s) { if (game.bot === s) return bot.dir; const i = input[s]; const k = (i.kR ? 1 : 0) - (i.kL ? 1 : 0); return k || i.remote; }
 const KEYS = { KeyA: [1, 'kL'], KeyD: [1, 'kR'], ArrowLeft: [2, 'kL'], ArrowRight: [2, 'kR'] };
 addEventListener('keydown', (e) => {
   audio();
@@ -221,39 +231,85 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (KEYS[e.code]) { const [s, k] = KEYS[e.code]; input[s][k] = false; } });
 
 // ===================== game state =====================
-const game = { phase: 'lobby', t: 0, timeLeft: CFG.roundSeconds, items: [], fx: [], spawnT: 0, autoT: null, resultsT: 0, countT: 0, lastSec: null, shake: 0, forced: false };
+const game = { phase: 'lobby', t: 0, timeLeft: CFG.roundSeconds, items: [], fx: [], spawnT: 0, autoT: null, resultsT: 0, countT: 0, lastSec: null, shake: 0, forced: false, bot: 0, soloAt: 0 };
 const CW = 300, CH = 169, CY = H - 30 - CH;
 function newPlayer(s) { return { x: s === 1 ? W * 0.3 - CW / 2 : W * 0.7 - CW / 2, score: 0, stun: 0, counts: {}, flash: 0 }; }
 const P = { 1: newPlayer(1), 2: newPlayer(2) };
-function nameOf(s) { return players[s]?.name || ('Pemain ' + s); }
-function active(s) { return !!players[s] || game.forced; }
+function nameOf(s) { return game.bot === s ? CONF.texts.botName : (players[s]?.name || ('Pemain ' + s)); }
+function active(s) { return game.bot === s || !!players[s] || game.forced; }
 
+// Bot opponent for a lone player: chases reachable good items, dodges bombs, reacts with a delay and
+// sometimes misjudges, so a human who tries can win.
+const bot = { dir: 0, think: 0, target: null };
+function botStep(dt) {
+  const s = game.bot; if (!s) return;
+  const p = P[s], cx = p.x + CW / 2, rimY = CY + CH * 0.16;
+  bot.think -= dt;
+  if (bot.think <= 0) {
+    bot.think = 0.22 + Math.random() * 0.2;
+    let best = null, bestScore = -Infinity;
+    for (const it of game.items) {
+      const tLand = (rimY - (it.y + it.size / 2)) / it.speed; if (tLand < 0.05) continue;
+      const reach = Math.abs(it.x - cx) / (CFG.catcherSpeed * 0.65);
+      if (it.def.type === 'bomb' || it.def.points <= 0 || reach > tLand + 0.1) continue;
+      const sc = it.def.points / (1 + tLand) + (Math.random() - 0.5) * 6;
+      if (sc > bestScore) { bestScore = sc; best = it; }
+    }
+    bot.target = Math.random() < 0.28 ? null : best; // occasional lapse
+    bot.aim = bot.target ? bot.target.x + (Math.random() - 0.5) * 80 : (bot.aim ?? cx);
+  }
+  let want = bot.target && game.items.includes(bot.target) ? bot.aim : (bot.aim ?? cx);
+  // dodge a bomb about to land on us
+  for (const it of game.items) {
+    if (it.def.type !== 'bomb') continue;
+    const tLand = (rimY - (it.y + it.size / 2)) / it.speed;
+    if (tLand > 0 && tLand < 0.45 && Math.abs(it.x - cx) < CW / 2 + 10) want = it.x < cx ? cx + CW : cx - CW;
+  }
+  const d = want - cx;
+  bot.dir = Math.abs(d) < 18 ? 0 : Math.sign(d) * 0.65;
+}
+
+// a phone that went offline (closed the tab, lost signal) gives its slot back after a while,
+// so an abandoned slot never locks a public billboard
+const OFFLINE_FREE_MS = 20000, offlineSince = { 1: 0, 2: 0 };
+function freeAbandonedSlots() {
+  if (game.phase !== 'lobby') return;
+  for (const s of [1, 2]) if (offlineSince[s] && performance.now() - offlineSince[s] > OFFLINE_FREE_MS) { offlineSince[s] = 0; sendWS({ t: 'kick', slots: [s] }); }
+}
 function onPlayers() {
   for (const s of [1, 2]) {
     const p = players[s];
+    offlineSince[s] = p && !p.online ? (offlineSince[s] || performance.now()) : 0;
     $('q' + s).classList.toggle('on', !!p);
     $('st' + s).innerHTML = p ? (p.online ? `<span style="color:var(--ok)">✓ ${esc(p.name)} siap</span>` : `<span style="color:var(--bad)">${esc(p.name)} menyambung ulang…</span>`) : 'Menunggu pemain…';
   }
   if (game.phase === 'lobby') {
     const both = players[1]?.online && players[2]?.online;
-    clearTimeout(game.autoT);
+    const alone = [1, 2].find(s => players[s]?.online && !players[3 - s]);
+    clearTimeout(game.autoT); game.soloAt = 0;
     if (both) { $('lobbymsg').textContent = `Bersiap! Mulai dalam ${CFG.autoStartDelay} detik…`; game.autoT = setTimeout(() => startCountdown(false), CFG.autoStartDelay * 1000); }
+    else if (alone && CFG.soloWaitSeconds > 0) { game.soloAt = performance.now() + CFG.soloWaitSeconds * 1000; game.autoT = setTimeout(() => startCountdown(false, 3 - alone), CFG.soloWaitSeconds * 1000); lobbySoloMsg(); }
     else $('lobbymsg').textContent = `Ronde ${CFG.roundSeconds} detik dimulai otomatis saat kedua pemain siap`;
   }
   for (const s of [1, 2]) sendState(s);
+}
+function lobbySoloMsg() {
+  const left = Math.max(0, Math.ceil((game.soloAt - performance.now()) / 1000));
+  $('lobbymsg').textContent = `Ajak teman scan QR satunya! Kalau tidak, kamu lawan ${CONF.texts.botName} dalam ${left} detik`;
 }
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 function setPhase(ph) {
   game.phase = ph;
   $('lobby').hidden = ph !== 'lobby'; $('hud').hidden = !(ph === 'play' || ph === 'count'); $('count').hidden = ph !== 'count'; $('results').hidden = ph !== 'results';
-  $('hint').hidden = ph !== 'lobby'; $('fsbtn').hidden = ph !== 'lobby';
+  $('hint').hidden = ph !== 'lobby' || !!LINK; $('fsbtn').hidden = ph !== 'lobby' || !!LINK;
   showNet(); syncMusic(); for (const s of [1, 2]) sendState(s);
 }
-function startCountdown(forced) {
+function startCountdown(forced, botSlot = 0) {
   if (game.phase !== 'lobby') return;
-  clearTimeout(game.autoT);
-  game.forced = forced;
+  if (botSlot && (players[botSlot] || !players[3 - botSlot]?.online)) { onPlayers(); return; } // someone joined / left meanwhile
+  clearTimeout(game.autoT); game.soloAt = 0;
+  game.forced = forced; game.bot = botSlot; bot.dir = 0; bot.target = null; bot.aim = null;
   P[1] = newPlayer(1); P[2] = newPlayer(2); game.items = []; game.fx = []; game.timeLeft = CFG.roundSeconds; game.spawnT = 0.5; game.t = 0;
   $('n1').textContent = nameOf(1); $('n2').textContent = nameOf(2);
   game.countT = 3.999; game.lastSec = null; setPhase('count');
@@ -269,19 +325,21 @@ function endRound() {
     $('r' + s).classList.toggle('many', groups.length > 4);
     $('r' + s).innerHTML = `<div class="who" style="color:var(--p${s})">${esc(nameOf(s)).toUpperCase()}</div><div class="big">${p.score}</div>
       ${groups.map(g => row(ITEMS.find(i => i.group === g).img.src, g, c[g]?.n || 0, c[g]?.pts || 0)).join('')}`;
-    toPlayer(s, { t: 'result', score: p.score, other: s === 1 ? b : a, outcome: a === b ? 'tie' : (win ? 'win' : 'lose') });
+    if (game.bot !== s) toPlayer(s, { t: 'result', score: p.score, other: s === 1 ? b : a, outcome: a === b ? 'tie' : (win ? 'win' : 'lose') });
   }
   SFX.flavor();
 }
 function row(src, group, n, pts) { return `<div class="brk"><img src="${esc(src)}" alt="${esc(group)}" title="${esc(group)}"><span>× ${n}</span><span>${fmtPts(pts)}</span></div>`; }
 function toLobby() {
-  sendWS({ t: 'kick', slots: [1, 2] });
-  game.forced = false; game.items = []; game.fx = [];
+  // free the slots that just played; someone who joined the bot's slot mid-round keeps it for the next round
+  sendWS({ t: 'kick', slots: [1, 2].filter(s => s !== game.bot) });
+  game.forced = false; game.bot = 0; game.items = []; game.fx = [];
   setPhase('lobby'); onPlayers(); refreshConfig();
 }
 function sendState(s) {
   if (!players[s]) return;
-  toPlayer(s, { t: 'state', phase: game.phase, score: P[s].score, time: Math.ceil(game.timeLeft), stun: P[s].stun > 0, other: !!players[3 - s]?.online });
+  if (game.bot === s) return toPlayer(s, { t: 'state', phase: game.phase === 'lobby' ? 'lobby' : 'wait', score: 0, time: Math.ceil(game.timeLeft), stun: false, other: false });
+  toPlayer(s, { t: 'state', phase: game.phase, score: P[s].score, time: Math.ceil(game.timeLeft), stun: P[s].stun > 0, other: !!players[3 - s]?.online || !!game.bot });
 }
 
 function pickItem() {
@@ -301,6 +359,8 @@ function addFx(x, y, text, color) { game.fx.push({ x, y, text, color, life: 1 })
 function splash(x, y, color) { for (let i = 0; i < 12; i++) { const a = Math.random() * Math.PI * 2, v = 200 + Math.random() * 300; game.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 250, r: 6 + Math.random() * 8, color, life: .7, dot: true }); } }
 
 function update(dt) {
+  if (game.phase === 'lobby' && game.soloAt) lobbySoloMsg();
+  freeAbandonedSlots();
   if (game.phase === 'count') {
     game.countT -= dt; const n = Math.ceil(game.countT);
     if (n !== game.lastSec) { game.lastSec = n; $('countn').textContent = n >= 1 ? n : 'MULAI!'; n >= 1 ? SFX.tick() : SFX.go(); for (const s of [1, 2]) sendState(s); }
@@ -322,9 +382,10 @@ function update(dt) {
   for (const s of [1, 2]) {
     const p = P[s];
     if (p.stun > 0) { p.stun -= dt; if (p.stun <= 0) sendState(s); continue; }
-    if (!active(s) && s === 2 && !players[2] && !game.forced) continue;
+    if (!active(s)) continue;
     p.x = Math.max(0, Math.min(W - CW, p.x + dirOf(s) * CFG.catcherSpeed * dt));
   }
+  botStep(dt);
   // spawn
   game.spawnT -= dt;
   if (game.spawnT <= 0) { spawn(); const prog = 1 - game.timeLeft / CFG.roundSeconds; game.spawnT = CFG.spawnStart + (CFG.spawnEnd - CFG.spawnStart) * prog; }
@@ -337,7 +398,7 @@ function update(dt) {
     let caught = false;
     if (prevBottom <= rimY + 30 && bottom >= rimY - 10) {
       // closest eligible catcher
-      const cand = [1, 2].filter(s => (players[s] || game.forced) && it.x >= P[s].x + 20 && it.x <= P[s].x + CW - 20);
+      const cand = [1, 2].filter(s => active(s) && it.x >= P[s].x + 20 && it.x <= P[s].x + CW - 20);
       if (cand.length) {
         const s = cand.sort((a, b) => Math.abs(it.x - (P[a].x + CW / 2)) - Math.abs(it.x - (P[b].x + CW / 2)))[0];
         catchItem(s, it); caught = true;
@@ -374,7 +435,7 @@ function draw() {
       drawFit(it.def.img, -it.size / 2, -it.size / 2, it.size, it.size); ctx.restore();
     }
     for (const s of [1, 2]) {
-      if (!(players[s] || game.forced)) continue;
+      if (!active(s)) continue;
       const p = P[s];
       ctx.save();
       if (p.stun > 0) { ctx.globalAlpha = 0.55; ctx.filter = 'grayscale(0.7)'; }
@@ -406,11 +467,19 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   update(dt); stepFx(dt); draw(); requestAnimationFrame(loop);
 }
-TS_loadConfig().then(async (conf) => {
+function showBlocked(msg) {
+  $('blockedmsg').textContent = msg; $('blocked').hidden = false; $('net').hidden = true; $('hint').hidden = true; $('fsbtn').hidden = true;
+  setTimeout(async () => { const r = await TS_fetchConfig(LINK); if (!r.blocked) location.reload(); else showBlocked(r.blocked); }, 60000);
+}
+TS_loadConfig(LINK).then(async ({ conf, blocked }) => {
+  if (blocked) return showBlocked(blocked);
   if (!(await applyConfig(conf))) { conf = TS_mergeConfig({}); await applyConfig(conf); }
   CONF_JSON = JSON.stringify(conf);
   setPhase('lobby'); connect(); requestAnimationFrame(loop);
 });
+// keep a billboard screen awake
+async function wakeLock() { try { await navigator.wakeLock?.request('screen'); } catch {} }
+wakeLock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeLock(); });
 setInterval(refreshConfig, 15000);
 // state heartbeat to phones (keeps timers in sync)
 setInterval(() => { if (game.phase === 'play') for (const s of [1, 2]) sendState(s); }, 1000);

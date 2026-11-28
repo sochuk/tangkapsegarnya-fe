@@ -4,12 +4,14 @@ window.TS_DEFAULTS = {
   texts: {
     title: 'Tangkap Segarnya!',
     lobbySubtitle: 'Pindai QR dengan HP kamu untuk ikut main',
-    thanks: 'Terima kasih sudah main!'
+    thanks: 'Terima kasih sudah main!',
+    botName: 'Bot'
   },
   rules: {
     roundSeconds: 60,
     resultsSeconds: 12,
     autoStartDelay: 3,
+    soloWaitSeconds: 10,  // 1 player waiting this long plays against the bot (0 = never)
     stunSeconds: 1.2,
     catcherSpeed: 1150,
     spawnStart: 0.6, spawnEnd: 0.3,
@@ -61,10 +63,17 @@ window.TS_mergeConfig = function (remote) {
 };
 
 // Fetch the live config from the game server (which proxies and caches the CMS).
-window.TS_loadConfig = async function () {
+// link: billboard share token (or empty for the default theme).
+// Returns { conf, blocked } — blocked is set when the CMS says the link is unknown, disabled or expired.
+window.TS_fetchConfig = async function (link) {
   try {
-    const r = await fetch('/config.json', { cache: 'no-store' });
-    if (r.ok) return window.TS_mergeConfig(await r.json());
+    const r = await fetch('/config.json' + (link ? '?link=' + encodeURIComponent(link) : ''), { cache: 'no-store' });
+    if (r.status === 404 || r.status === 410) { const e = await r.json().catch(() => ({})); return { conf: null, blocked: e.error || 'Link tidak aktif.' }; }
+    if (r.ok) return { conf: window.TS_mergeConfig(await r.json()) };
   } catch {}
-  return window.TS_mergeConfig({});
+  return { conf: null };
+};
+window.TS_loadConfig = async function (link) {
+  const { conf, blocked } = await window.TS_fetchConfig(link);
+  return { conf: conf || window.TS_mergeConfig({}), blocked };
 };

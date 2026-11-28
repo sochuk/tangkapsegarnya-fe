@@ -29,30 +29,53 @@ async function fetchAsset(name) {
   try { await fs.promises.mkdir(CACHE_UP, { recursive: true }); await fs.promises.writeFile(file, buf); } catch {}
   return buf;
 }
-async function getConfig() {
-  const cacheFile = path.join(CACHE, 'config.json');
+// link = billboard share token from the CMS ('' = default theme).
+// CMS says the link is unknown/disabled/expired → { status: 404/410 } and the cached copy is dropped.
+// CMS unreachable → last cached copy, so billboards keep running through a CMS outage.
+const LINK_RE = /^[A-Za-z0-9_-]{8,40}$/;
+async function getConfig(link) {
+  const cacheFile = path.join(CACHE, link ? `link-${link}.json` : 'config.json');
   if (CMS_URL) {
     try {
-      const r = await fetch(`${CMS_URL}/api/config`, { signal: AbortSignal.timeout(2500) });
+      const r = await fetch(link ? `${CMS_URL}/api/links/${link}/config` : `${CMS_URL}/api/config`, { signal: AbortSignal.timeout(2500) });
+      if (r.status === 404 || r.status === 410) {
+        fs.promises.unlink(cacheFile).catch(() => {});
+        return { status: r.status, text: await r.text(), source: 'cms' };
+      }
       if (r.ok) {
         // asset paths from the CMS (/uploads/x) are served through this server (/cms/uploads/x)
         const text = JSON.stringify(await r.json()).replaceAll('"/uploads/', '"/cms/uploads/');
         fs.promises.mkdir(CACHE, { recursive: true }).then(() => fs.promises.writeFile(cacheFile, text)).catch(() => {});
         // warm the asset cache in the background so the event survives a CMS outage
         for (const m of text.matchAll(/"\/cms\/uploads\/([^"]+)"/g)) if (ASSET_RE.test(m[1])) fetchAsset(m[1]).catch(() => {});
-        return { text, source: 'cms' };
+        return { status: 200, text, source: 'cms' };
       }
     } catch {}
   }
-  try { return { text: await fs.promises.readFile(cacheFile, 'utf8'), source: 'cache' }; } catch {}
-  return { text: '{}', source: 'default' };
+  try { return { status: 200, text: await fs.promises.readFile(cacheFile, 'utf8'), source: 'cache' }; } catch {}
+  return { status: 200, text: '{}', source: 'default' };
+}
+
+// player names are shown on a public screen: replace rude ones with "Pemain N"
+const BAD_LONG = ['anjing', 'anjir', 'bangsat', 'kontol', 'memek', 'ngentot', 'ngewe', 'jancok', 'jancuk', 'goblok', 'tolol', 'kampret', 'bajingan', 'keparat', 'pepek', 'pantek', 'lonte', 'perek', 'peler', 'titit', 'bencong', 'fuck', 'shit', 'bitch', 'pussy', 'whore', 'nigga', 'nigger', 'asshole', 'penis', 'vagina', 'porn', 'bokep', 'colmek', 'jembut', 'pukimak', 'cukimai', 'kimak', 'setan', 'iblis'];
+const BAD_WORD = ['asu', 'itil', 'coli', 'sange', 'puki', 'tai', 'babi', 'bego', 'dick', 'cock', 'sex', 'seks', 'ass', 'mampus'];
+function cleanName(raw, slot) {
+  const name = String(raw || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14);
+  if (!name) return 'Pemain ' + slot;
+  const norm = name.toLowerCase().replace(/[013457@$!|]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '!': 'i', '|': 'i' }[c]));
+  const squashed = norm.replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
+  const words = norm.split(/[^a-z]+/).map(w => w.replace(/(.)\1+/g, '$1'));
+  if (BAD_LONG.some(w => squashed.includes(w.replace(/(.)\1+/g, '$1'))) || words.some(w => BAD_WORD.includes(w))) return 'Pemain ' + slot;
+  return name;
 }
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/config.json') {
-    const { text, source } = await getConfig();
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Config-Source': source });
+    const link = url.searchParams.get('link') || '';
+    if (link && !LINK_RE.test(link)) { res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end('{"error":"Link tidak ditemukan."}'); }
+    const { status, text, source } = await getConfig(link);
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Config-Source': source });
     return res.end(text);
   }
   if (url.pathname.startsWith('/cms/uploads/')) {
@@ -71,7 +94,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(svg);
   }
   let p = url.pathname;
-  if (p === '/') p = '/host.html';
+  if (p === '/' || /^\/s\/[A-Za-z0-9_-]{8,40}\/?$/.test(p)) p = '/host.html'; // /s/<link>: billboard screen for a CMS share link
   if (p === '/play' || p === '/main') p = '/play.html';
   const file = path.normalize(path.join(PUB, p));
   if (!file.startsWith(PUB)) { res.writeHead(403); return res.end(); }
@@ -83,7 +106,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 // ---- rooms ----
-const rooms = new Map(); // code -> { host, players: {1:{ws,token,name}|null, 2:...} }
+const rooms = new Map(); // code -> { host, link, players: {1:{ws,token,name}|null, 2:...} }
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 function newCode() {
   let c;
@@ -112,10 +135,15 @@ wss.on('connection', (ws) => {
 
     // ---------- host ----------
     if (m.t === 'host') {
+      const link = typeof m.link === 'string' && LINK_RE.test(m.link) ? m.link : '';
       let code = typeof m.code === 'string' && /^[A-Z]{4}$/.test(m.code) ? m.code : null;
       let room = code && rooms.get(code);
+      if (room && room.link !== link) { room = null; code = null; } // code taken by a billboard of another link
       if (room) { if (room.host && room.host !== ws) try { room.host.close(); } catch {} room.host = ws; }
-      else { code = newCode(); room = { host: ws, players: { 1: null, 2: null } }; rooms.set(code, room); }
+      else {
+        if (!code || rooms.has(code)) code = newCode(); // reclaim the billboard's previous code after a restart, so its QR stays the same
+        room = { host: ws, link, players: { 1: null, 2: null } }; rooms.set(code, room);
+      }
       ws.role = 'host'; ws.code = code;
       send(ws, { t: 'room', code });
       pushPlayers(room);
@@ -145,14 +173,14 @@ wss.on('connection', (ws) => {
         if ((want === 1 || want === 2) && !room.players[want]) slot = want;
         else if (!room.players[1]) slot = 1; else if (!room.players[2]) slot = 2;
       }
-      if (!slot) return send(ws, { t: 'error', reason: 'full', text: 'Dua pemain sudah bermain. Tunggu giliran berikutnya ya!' });
+      if (!slot) return send(ws, { t: 'error', reason: 'full', text: 'Billboard ini sedang dipakai 2 pemain. Coba lagi setelah ronde selesai (sekitar 1 menit).' });
       const prev = room.players[slot];
       if (prev && prev.ws && prev.ws !== ws) try { prev.ws.close(); } catch {}
-      const name = String(m.name || prev?.name || ('Pemain ' + slot)).slice(0, 14);
+      const name = cleanName(m.name || prev?.name, slot);
       const tk = prev?.token || token();
       room.players[slot] = { ws, token: tk, name };
       ws.role = 'player'; ws.code = code; ws.slot = slot;
-      send(ws, { t: 'joined', slot, token: tk, name, code });
+      send(ws, { t: 'joined', slot, token: tk, name, code, link: room.link });
       send(room.host, { t: 'joined', slot });
       pushPlayers(room);
       return;

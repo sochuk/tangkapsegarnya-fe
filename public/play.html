@@ -92,13 +92,19 @@ input{font:600 22px "Fredoka",Arial,sans-serif;padding:12px 14px;border:3px soli
 <script>
 const defaultBg = SPR.url(SPR.background()).replace('preserveAspectRatio%3D%22none%22', 'preserveAspectRatio%3D%22xMidYMax%20slice%22');
 document.getElementById('bg').src = defaultBg;
-TS_loadConfig().then((conf) => {
-  const bg = conf.assets.phoneBackground || conf.assets.background;
-  if (bg) { const el = document.getElementById('bg'); el.onerror = () => { el.onerror = null; el.src = defaultBg; }; el.src = bg; }
-  document.getElementById('jtitle').textContent = conf.texts.title;
-  document.getElementById('thanks').textContent = conf.texts.thanks;
-  document.title = conf.texts.title + ' · Kontroler';
-});
+// theme follows the billboard: from the QR (?t=<link>), or from the room after joining with a typed code
+let themeLink = null;
+function loadTheme(link) {
+  if (link === themeLink) return; themeLink = link;
+  TS_loadConfig(link).then(({ conf }) => {
+    const el = document.getElementById('bg'), bg = conf.assets.phoneBackground || conf.assets.background;
+    el.onerror = () => { el.onerror = null; el.src = defaultBg; }; el.src = bg || defaultBg;
+    document.getElementById('jtitle').textContent = conf.texts.title;
+    document.getElementById('thanks').textContent = conf.texts.thanks;
+    document.title = conf.texts.title + ' · Kontroler';
+  });
+}
+loadTheme(new URLSearchParams(location.search).get('t') || '');
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 let code = (q.get('r') || '').toUpperCase(), wantSlot = Number(q.get('p')) || 0;
@@ -122,10 +128,12 @@ function connect() {
       $('ctrl').classList.toggle('p2', slot === 2);
       document.documentElement.style.setProperty('--pc', slot === 1 ? '#0a7cff' : '#ff5a1f');
       $('cwho').textContent = m.name;
+      loadTheme(m.link || '');
     }
     if (m.t === 'error') {
       wantJoin = false; $('jbtn').disabled = false; $('jerr').textContent = m.text;
       if (m.reason === 'room') { $('codewrap').hidden = false; }
+      if (m.reason === 'full') $('jbtn').textContent = 'Coba lagi';
       if (joined) { joined = false; showJoin(); $('jerr').textContent = m.text; }
     }
     if (m.t === 'state') renderState(m);
@@ -168,6 +176,7 @@ function renderState(m) {
   const st = $('cstatus'); st.classList.toggle('stun', !!m.stun);
   if (m.phase === 'lobby') st.textContent = m.other ? 'Bersiap, sebentar lagi mulai!' : 'Menunggu pemain lain…';
   else if (m.phase === 'count') st.textContent = 'Siap-siap!';
+  else if (m.phase === 'wait') st.textContent = 'Ronde sedang berjalan. Kamu main di ronde berikutnya!';
   else if (m.phase === 'play') st.textContent = m.stun ? 'Kena bom! Pusing…' : `Sisa waktu ${Math.floor(m.time / 60)}:${String(m.time % 60).padStart(2, '0')}`;
 }
 

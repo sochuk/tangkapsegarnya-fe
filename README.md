@@ -27,18 +27,33 @@ Setelah online, buka alamatnya di layar besar. Kode QR akan otomatis memakai ala
 
 Catatan: layanan gratis kadang "tidur" saat tidak dipakai. Buka halamannya beberapa menit sebelum acara, atau pakai paket berbayar yang selalu menyala.
 
-## Cara main di acara
+## Pasang di billboard
 
-1. Layar besar membuka halaman utama, tekan **F** atau tombol "Layar penuh".
-2. Pemain 1 dan 2 memindai QR masing-masing, isi nama, tekan **Gabung**. Kalau kamera susah memindai, buka `alamat/play` dan ketik kode 4 huruf di layar.
-3. Begitu dua pemain terhubung, ronde mulai otomatis setelah 3 detik.
-4. Setelah 60 detik muncul layar hasil, lalu kembali ke lobi untuk pasangan berikutnya. HP pemain lama menampilkan "Terima kasih" dan tombol "Main lagi".
+1. Di CMS, pilih tema, buka tab **Link billboard**, lalu **Buat link** untuk perusahaan billboard tersebut. Hasilnya berupa link seperti `https://alamat-game/s/2ZzT_LLcSgfb`.
+2. Buka link itu di browser layar billboard dalam mode kiosk (layar penuh tanpa bilah alamat). Contoh untuk Chrome:
+   ```
+   chrome --kiosk --autoplay-policy=no-user-gesture-required https://alamat-game/s/2ZzT_LLcSgfb
+   ```
+   Flag `autoplay-policy` diperlukan supaya suara dan musik bisa berbunyi tanpa ada yang menyentuh layar.
+3. Satu link boleh dibuka di banyak billboard. Setiap layar otomatis mendapat ruang dan QR sendiri. Kode ruang disimpan di browser layar itu, jadi QR tetap sama walaupun halaman dimuat ulang atau server di-restart.
 
-Tombol operator di layar besar:
+Alur di billboard berjalan tanpa operator:
 
-- **Spasi**: mulai ronde sekarang (bisa tanpa HP untuk uji coba), atau lewati layar hasil
+- Pengunjung memindai QR Pemain 1 atau 2, mengisi nama, lalu menekan **Gabung**. Tema di HP mengikuti tema billboard.
+- Kalau dua pemain terhubung, ronde mulai setelah 3 detik. Kalau hanya satu pemain dan tidak ada yang bergabung dalam 10 detik, ia otomatis melawan Bot. Kedua angka ini bisa diatur di CMS.
+- Kalau seseorang memindai QR slot Bot saat ronde sedang berjalan, HP-nya menampilkan "kamu main di ronde berikutnya".
+- Kalau kedua slot sedang dipakai, pemain berikutnya mendapat pesan untuk mencoba lagi setelah ronde selesai. Tidak ada antrean.
+- Kalau HP pemain tertutup atau kehilangan sinyal lebih dari 20 detik saat di lobi, slotnya dibebaskan supaya billboard tidak terkunci.
+- Nama pemain yang mengandung kata kasar diganti menjadi "Pemain 1" atau "Pemain 2". Daftar katanya ada di `server.js` (`BAD_LONG` dan `BAD_WORD`).
+- Kalau link dinonaktifkan atau masa berlakunya habis di CMS, billboard menampilkan "Game tidak tersedia" saat kembali ke lobi. Billboard mengecek ulang setiap menit dan pulih sendiri kalau link diaktifkan lagi.
+
+## Uji coba di komputer sendiri
+
+Halaman utama `/` (tanpa link) memakai tema pertama di CMS dan menampilkan tombol operator:
+
+- **Spasi**: mulai ronde sekarang (bisa tanpa HP), atau lewati layar hasil
 - **F**: layar penuh
-- **A/D** dan **←/→**: gerakkan P1 dan P2 dengan keyboard untuk uji coba
+- **A/D** dan **←/→**: gerakkan P1 dan P2 dengan keyboard
 
 Tambahkan `?round=15` di alamat layar besar untuk ronde uji 15 detik.
 
@@ -51,8 +66,8 @@ Gambar, suara, teks, poin, peluang item, dan aturan ronde diatur lewat CMS di fo
 
 ## Struktur
 
-- `server.js`: server file statis, pembuat QR (`/qr.svg`), ruang WebSocket (1 layar + 2 pemain, sambung ulang otomatis), dan penerus config/file dari CMS (`/config.json`, `/cms/uploads/*`).
-- `public/host.html`: layar besar (lobi, permainan, hasil).
+- `server.js`: server file statis, halaman billboard (`/s/<link>`), pembuat QR (`/qr.svg`), ruang WebSocket (1 layar + 2 pemain, sambung ulang otomatis), filter nama, dan penerus config/file dari CMS (`/config.json?link=…`, `/cms/uploads/*`).
+- `public/host.html`: layar besar (lobi, permainan, hasil, lawan Bot).
 - `public/play.html`: kontroler HP (landscape, tombol kiri/kanan, getar saat kena bom, indikator ping).
 - `public/sprites.js`: aset placeholder gaya "A + C".
 - `public/defaults.js`: config bawaan dan penggabung config dari CMS.
