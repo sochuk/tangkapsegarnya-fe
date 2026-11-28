@@ -37,6 +37,8 @@ body.portrait .qcard .filled{width:340px;height:340px}
 #net{position:absolute;right:30px;top:24px;font-size:26px;font-weight:600;background:#ffffffcc;border-radius:999px;padding:8px 22px}
 #net.bad{background:var(--bad);color:#fff}
 #hint{position:absolute;left:30px;bottom:20px;font-size:22px;color:#17324d;opacity:.75;font-weight:500}
+#soundgate{display:grid;place-items:center;background:#0b2a45;z-index:18;cursor:pointer}
+#soundgate .card{padding:60px 80px;text-align:center;display:grid;gap:22px;max-width:1300px}
 #soundhint{position:absolute;left:50%;top:24px;transform:translateX(-50%);font-size:26px;font-weight:600;background:#17324de6;color:#fff;border-radius:999px;padding:8px 24px;z-index:15;cursor:pointer}
 
 /* hud */
@@ -126,6 +128,7 @@ body.portrait #blocked .card{max-width:960px;padding:50px}
   <div id="blocked" class="layer" hidden><div class="card"><div class="big">Game tidak tersedia</div><div class="msg" id="blockedmsg">Link tidak aktif.</div><div class="sub" style="font-size:26px">Hubungi pemilik kampanye. Halaman ini mengecek ulang setiap menit.</div></div></div>
   <div id="net">Menghubungkan…</div>
   <button id="fsbtn" type="button">Layar penuh (F)</button>
+  <div id="soundgate" class="layer" hidden><div class="card"><div style="font-size:130px;line-height:1">🔊</div><div style="font-size:66px;font-weight:700">Sentuh / klik layar untuk mulai</div><div class="sub" style="font-size:30px">Browser butuh satu sentuhan supaya suara game menyala. Setelah itu QR untuk pemain muncul.</div></div></div>
   <div id="soundhint" hidden>🔇 Suara mati, klik layar sekali untuk menyalakan</div>
   <div id="hint">Operator: Spasi = mulai / lewati · F = layar penuh · Uji tanpa HP: A/D untuk P1, ←/→ untuk P2</div>
 </div>
@@ -232,7 +235,19 @@ function drawCover(img, x, y, w, h) {
 // blocked, show a hint so whoever sets up the screen clicks it once.
 let AC = null;
 function audio() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume().catch(() => {}); } catch {} }
-function soundHint() { const off = !AC || AC.state !== 'running'; $('soundhint').hidden = !off || !$('blocked').hidden; }
+// Sound is mandatory: while the browser still blocks it, the lobby (and its QR codes) stays covered by a
+// "tap to start" screen, so no round ever runs silent. Mid-round we never interrupt; only a small hint shows.
+function soundHint() {
+  const off = (!AC || AC.state !== 'running') && $('blocked').hidden;
+  const gate = off && game.phase === 'lobby';
+  $('soundgate').hidden = !gate; $('soundhint').hidden = !off || gate;
+}
+function unlockSound() {
+  const wasGated = !$('soundgate').hidden;
+  audio(); AC?.resume?.().then(soundHint, () => {});
+  if (wasGated && LINK && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); // billboard: go fullscreen on that first tap
+  setTimeout(soundHint, 50);
+}
 audio(); setInterval(soundHint, 1000);
 function beep(freq, dur = 0.12, type = 'sine', vol = 0.15, slide = 0) {
   if (!AC || AC.state !== 'running') return;
@@ -248,7 +263,7 @@ function playSfx(it) {
   if (it.type === 'bomb') SFX.bomb(); else if (it.type === 'bonus') SFX.flavor(); else if (it.sprite === 'water') SFX.water(); else SFX.fruit();
 }
 function syncMusic() { audio(); if (!music) return; if (game.phase === 'play') music.play().catch(() => {}); else { music.pause(); if (game.phase === 'lobby') music.currentTime = 0; } }
-addEventListener('pointerdown', audio);
+addEventListener('pointerdown', unlockSound);
 
 // ===================== network =====================
 const CODE_KEY = 'tsCode_' + (LINK || 'default');
@@ -285,7 +300,7 @@ const input = { 1: { remote: 0, kL: false, kR: false }, 2: { remote: 0, kL: fals
 function dirOf(s) { if (game.bot === s) return bot.dir; const i = input[s]; const k = (i.kR ? 1 : 0) - (i.kL ? 1 : 0); return k || i.remote; }
 const KEYS = { KeyA: [1, 'kL'], KeyD: [1, 'kR'], ArrowLeft: [2, 'kL'], ArrowRight: [2, 'kR'] };
 addEventListener('keydown', (e) => {
-  audio();
+  unlockSound();
   if (KEYS[e.code]) { const [s, k] = KEYS[e.code]; input[s][k] = true; e.preventDefault(); }
   if (e.code === 'Space') { e.preventDefault(); if (game.phase === 'lobby') startCountdown(true); else if (game.phase === 'results') toLobby(); }
   if (e.code === 'KeyF') toggleFs();

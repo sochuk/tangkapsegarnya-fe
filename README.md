@@ -55,7 +55,11 @@ Data CMS (database dan file unggahan) ada di volume Docker `minigame-cms-data`. 
    ```
    chrome --kiosk --autoplay-policy=no-user-gesture-required https://alamat-game/s/2ZzT_LLcSgfb
    ```
-   Flag `autoplay-policy` diperlukan supaya suara dan musik bisa berbunyi tanpa ada yang menyentuh layar. Tanpa flag itu, layar menampilkan "🔇 Suara mati, klik layar sekali untuk menyalakan"; satu klik saat memasang billboard sudah cukup sampai halaman dimuat ulang.
+   **Suara wajib aktif.** Browser memblok suara sampai layar disentuh. Selama suara masih diblok, layar besar menutup lobi dan QR dengan tulisan "Sentuh / klik layar untuk mulai"; satu klik menyalakan suara (dan membuat billboard layar penuh). Supaya billboard tidak perlu disentuh sama sekali, izinkan suara otomatis di browser billboard:
+   - **Chrome / Edge (Windows, Linux, mini PC):** jalankan dengan `--autoplay-policy=no-user-gesture-required`, seperti contoh di atas. Di Windows, tambahkan ke *Target* pada shortcut Chrome, misalnya `"C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk --autoplay-policy=no-user-gesture-required http://103.150.227.194:8090/s/<token>`. Untuk perangkat yang dikelola, bisa juga lewat kebijakan Chrome `AutoplayAllowlist`.
+   - **Firefox:** buka link billboard, klik ikon gembok di bilah alamat, lalu atur *Autoplay* menjadi *Allow Audio and Video*.
+   - **Safari (Mac):** menu Safari → Settings for this website → *Auto-Play: Allow All Auto-Play*.
+   Kalau suara terputus di tengah ronde, ronde tidak dihentikan; hanya muncul tanda kecil "Suara mati" di atas layar.
 3. Layar menyesuaikan orientasi secara otomatis: layar tegak memakai tata letak portrait (1080×1920), layar mendatar memakai landscape (1920×1080), dan berganti sendiri kalau layar diputar. Untuk billboard tegak, unggah juga "Latar layar besar (portrait)" di CMS; kalau kosong, latar landscape dipotong otomatis.
 4. Satu link boleh dibuka di banyak billboard. Setiap layar otomatis mendapat ruang dan QR sendiri. Kode ruang disimpan di browser layar itu, jadi QR tetap sama walaupun halaman dimuat ulang atau server di-restart.
 
