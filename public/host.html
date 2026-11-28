@@ -262,6 +262,7 @@ function connect() {
     if (m.t === 'players') { for (const s of [1, 2]) players[s] = m.players[s]; onPlayers(); }
     if (m.t === 'joined') { sendState(m.slot); }
     if (m.t === 'in') { input[m.slot].remote = m.dir; }
+    if (m.t === 'solo') startSolo(m.slot);
   };
 }
 function showNet() { const n = $('net'); n.textContent = netOK ? 'Server terhubung' : 'Menyambung ulang ke server…'; n.classList.toggle('bad', !netOK); n.hidden = netOK && game.phase !== 'lobby'; }
@@ -274,7 +275,7 @@ function renderLobbyCodes() {
 
 // ===================== input =====================
 const input = { 1: { remote: 0, kL: false, kR: false }, 2: { remote: 0, kL: false, kR: false } };
-function dirOf(s) { const i = input[s]; const k = (i.kR ? 1 : 0) - (i.kL ? 1 : 0); return k || i.remote; }
+function dirOf(s) { if (game.bot === s) return bot.dir; const i = input[s]; const k = (i.kR ? 1 : 0) - (i.kL ? 1 : 0); return k || i.remote; }
 const KEYS = { KeyA: [1, 'kL'], KeyD: [1, 'kR'], ArrowLeft: [2, 'kL'], ArrowRight: [2, 'kR'] };
 addEventListener('keydown', (e) => {
   audio();
@@ -285,12 +286,47 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (KEYS[e.code]) { const [s, k] = KEYS[e.code]; input[s][k] = false; } });
 
 // ===================== game state =====================
-const game = { phase: 'lobby', t: 0, timeLeft: CFG.roundSeconds, items: [], fx: [], spawnT: 0, autoT: null, resultsT: 0, countT: 0, lastSec: null, shake: 0, forced: false };
+const game = { phase: 'lobby', t: 0, timeLeft: CFG.roundSeconds, items: [], fx: [], spawnT: 0, autoT: null, resultsT: 0, countT: 0, lastSec: null, shake: 0, forced: false, bot: 0 };
 const CW = 300, CH = 169; let CY = H - 30 - CH;
 function newPlayer(s) { return { x: s === 1 ? W * 0.3 - CW / 2 : W * 0.7 - CW / 2, score: 0, stun: 0, counts: {}, flash: 0 }; }
 const P = { 1: newPlayer(1), 2: newPlayer(2) };
-function nameOf(s) { return players[s]?.name || ('Pemain ' + s); }
-function active(s) { return !!players[s] || game.forced; }
+function nameOf(s) { return game.bot === s ? CONF.texts.botName : (players[s]?.name || ('Pemain ' + s)); }
+function active(s) { return game.bot === s || !!players[s] || game.forced; }
+
+// Bot opponent, only when a lone player chooses "Main sendiri" on the phone: chases reachable good items,
+// dodges bombs, reacts with a delay and sometimes misjudges, so a human who tries can win.
+const bot = { dir: 0, think: 0, target: null, aim: null };
+function botStep(dt) {
+  const s = game.bot; if (!s) return;
+  const p = P[s], cx = p.x + CW / 2, rimY = CY + CH * 0.16;
+  bot.think -= dt;
+  if (bot.think <= 0) {
+    bot.think = 0.22 + Math.random() * 0.2;
+    let best = null, bestScore = -Infinity;
+    for (const it of game.items) {
+      const tLand = (rimY - (it.y + it.size / 2)) / it.speed; if (tLand < 0.05) continue;
+      const reach = Math.abs(it.x - cx) / (CFG.catcherSpeed * MOVE_K * 0.65);
+      if (it.def.type === 'bomb' || it.def.points <= 0 || reach > tLand + 0.1) continue;
+      const sc = it.def.points / (1 + tLand) + (Math.random() - 0.5) * 6;
+      if (sc > bestScore) { bestScore = sc; best = it; }
+    }
+    bot.target = Math.random() < 0.28 ? null : best; // occasional lapse
+    bot.aim = bot.target ? bot.target.x + (Math.random() - 0.5) * 80 : (bot.aim ?? cx);
+  }
+  let want = bot.target && game.items.includes(bot.target) ? bot.aim : (bot.aim ?? cx);
+  for (const it of game.items) { // dodge a bomb about to land on us
+    if (it.def.type !== 'bomb') continue;
+    const tLand = (rimY - (it.y + it.size / 2)) / it.speed;
+    if (tLand > 0 && tLand < 0.45 && Math.abs(it.x - cx) < CW / 2 + 10) want = it.x < cx ? cx + CW : cx - CW;
+  }
+  const d = want - cx;
+  bot.dir = Math.abs(d) < 18 ? 0 : Math.sign(d) * 0.65;
+}
+// the phone of a player waiting alone asked to play against the bot
+function startSolo(slot) {
+  if (game.phase !== 'lobby' || !players[slot]?.online || players[3 - slot]) return;
+  startCountdown(false, 3 - slot);
+}
 
 // a phone that went offline (closed the tab, lost signal) gives its slot back after a while,
 // so an abandoned slot never locks a public billboard
@@ -312,7 +348,7 @@ function onPlayers() {
     const alone = [1, 2].some(s => players[s]?.online) && !both;
     clearTimeout(game.autoT);
     if (both) { $('lobbymsg').textContent = `Bersiap! Mulai dalam ${CFG.autoStartDelay} detik…`; game.autoT = setTimeout(() => startCountdown(false), CFG.autoStartDelay * 1000); }
-    else if (alone) $('lobbymsg').textContent = 'Menunggu 1 pemain lagi. Ajak teman scan QR satunya!';
+    else if (alone) $('lobbymsg').textContent = 'Menunggu 1 pemain lagi. Ajak teman scan QR satunya, atau pilih "Main sendiri" di HP.';
     else $('lobbymsg').textContent = `Ronde ${CFG.roundSeconds} detik dimulai otomatis saat kedua pemain siap`;
   }
   for (const s of [1, 2]) sendState(s);
@@ -325,11 +361,12 @@ function setPhase(ph) {
   $('hint').hidden = ph !== 'lobby' || !!LINK; $('fsbtn').hidden = ph !== 'lobby' || !!LINK;
   showNet(); syncMusic(); for (const s of [1, 2]) sendState(s);
 }
-function startCountdown(forced) {
+function startCountdown(forced, botSlot = 0) {
   if (game.phase !== 'lobby') return;
-  if (!forced && !(players[1]?.online && players[2]?.online)) { onPlayers(); return; } // someone left meanwhile
+  const ready = botSlot ? players[3 - botSlot]?.online && !players[botSlot] : players[1]?.online && players[2]?.online;
+  if (!forced && !ready) { onPlayers(); return; } // someone joined / left meanwhile
   clearTimeout(game.autoT);
-  game.forced = forced;
+  game.forced = forced; game.bot = botSlot; bot.dir = 0; bot.target = null; bot.aim = null;
   P[1] = newPlayer(1); P[2] = newPlayer(2); game.items = []; game.fx = []; game.timeLeft = CFG.roundSeconds; game.spawnT = 0.5; game.t = 0;
   $('n1').textContent = nameOf(1); $('n2').textContent = nameOf(2); $('s1').textContent = 0; $('s2').textContent = 0;
   game.countT = 3.999; game.lastSec = null; setPhase('count');
@@ -345,7 +382,7 @@ function endRound() {
     $('r' + s).classList.toggle('many', groups.length > 4);
     $('r' + s).innerHTML = `<div class="who" style="color:var(--p${s})">${esc(nameOf(s)).toUpperCase()}</div><div class="big">${p.score}</div>
       ${groups.map(g => row(ITEMS.find(i => i.group === g).img.src, g, c[g]?.n || 0, c[g]?.pts || 0)).join('')}`;
-    toPlayer(s, { t: 'result', score: p.score, other: s === 1 ? b : a, outcome: a === b ? 'tie' : (win ? 'win' : 'lose') });
+    if (game.bot !== s) toPlayer(s, { t: 'result', score: p.score, other: s === 1 ? b : a, outcome: a === b ? 'tie' : (win ? 'win' : 'lose') });
   }
   SFX.flavor();
 }
@@ -353,12 +390,16 @@ function row(src, group, n, pts) { return `<div class="brk"><img src="${esc(src)
 function toLobby() {
   sendWS({ t: 'kick', slots: [1, 2] });
   sendWS({ t: 'rotate' }); // fresh code + QR for the next pair; the previous players must scan again
-  game.forced = false; game.items = []; game.fx = [];
+  game.forced = false; game.bot = 0; game.items = []; game.fx = [];
   setPhase('lobby'); onPlayers(); refreshConfig();
 }
 function sendState(s) {
   if (!players[s]) return;
-  toPlayer(s, { t: 'state', phase: game.phase, score: P[s].score, time: Math.ceil(game.timeLeft), stun: P[s].stun > 0, other: !!players[3 - s]?.online });
+  // someone who joined the bot's slot during a bot round waits for the next round
+  if (game.bot === s && game.phase !== 'lobby') return toPlayer(s, { t: 'state', phase: 'wait', score: 0, time: Math.ceil(game.timeLeft), stun: false, other: false });
+  // canSolo: alone in the lobby (other slot empty) → the phone offers "Main sendiri lawan Bot"
+  toPlayer(s, { t: 'state', phase: game.phase, score: P[s].score, time: Math.ceil(game.timeLeft), stun: P[s].stun > 0, other: !!players[3 - s]?.online || !!game.bot,
+    canSolo: game.phase === 'lobby' && !players[3 - s] });
 }
 
 function pickItem() {
@@ -396,7 +437,7 @@ function update(dt) {
   if (sec !== game.lastSec) { game.lastSec = sec; $('time').textContent = `${Math.floor(Math.max(0, sec) / 60)}:${String(Math.max(0, sec) % 60).padStart(2, '0')}`; $('time').classList.toggle('low', sec <= 10); if (sec <= 5 && sec > 0) SFX.tick(); for (const s of [1, 2]) sendState(s); }
   if (game.timeLeft <= 0) { game.timeLeft = 0; endRound(); return; }
   // both controllers closed/disconnected for a while: nobody is playing, finish the round now
-  if (!game.forced && [1, 2].every(s => !players[s]?.online && (!players[s] || performance.now() - offlineSince[s] > BOTH_GONE_MS))) { endRound(); return; }
+  if (!game.forced && [1, 2].filter(s => s !== game.bot).every(s => !players[s]?.online && (!players[s] || performance.now() - offlineSince[s] > BOTH_GONE_MS))) { endRound(); return; }
 
   // players
   for (const s of [1, 2]) {
@@ -405,6 +446,7 @@ function update(dt) {
     if (!active(s)) continue;
     p.x = Math.max(0, Math.min(W - CW, p.x + dirOf(s) * CFG.catcherSpeed * MOVE_K * dt));
   }
+  botStep(dt);
   // spawn
   game.spawnT -= dt;
   if (game.spawnT <= 0) { spawn(); const prog = 1 - game.timeLeft / CFG.roundSeconds; game.spawnT = CFG.spawnStart + (CFG.spawnEnd - CFG.spawnStart) * prog; }

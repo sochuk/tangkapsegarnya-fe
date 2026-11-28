@@ -7,7 +7,8 @@ window.TS_DEFAULTS = {
   texts: {
     title: 'Tangkap Segarnya!',
     lobbySubtitle: 'Pindai QR dengan HP kamu untuk ikut main',
-    thanks: 'Terima kasih sudah main!'
+    thanks: 'Terima kasih sudah main!',
+    botName: 'Bot'
   },
   rules: {
     roundSeconds: 60,

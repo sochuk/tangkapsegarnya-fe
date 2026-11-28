@@ -40,6 +40,7 @@ input{font:600 22px "Fredoka",Arial,sans-serif;padding:12px 14px;border:3px soli
 .mid{display:grid;gap:6px;justify-items:center;text-align:center}
 .who{font-size:22px;font-weight:700;color:var(--pc);background:#fff;border:3px solid var(--ink);border-radius:999px;padding:2px 14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .score{font-size:64px;font-weight:700;line-height:1;color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;font-variant-numeric:tabular-nums}
+.solo{font-size:17px;padding:8px 14px;white-space:nowrap}
 .status{font-size:18px;font-weight:600;line-height:1.2;background:#ffffffd0;border-radius:12px;padding:4px 10px}
 .status.stun{background:#ffe14d}
 .ping{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));font-size:13px;font-weight:600;background:#ffffffc0;border-radius:999px;padding:2px 10px}
@@ -78,6 +79,7 @@ input{font:600 22px "Fredoka",Arial,sans-serif;padding:12px 14px;border:3px soli
     <div class="who" id="cwho">PEMAIN 1</div>
     <div class="score" id="cscore">0</div>
     <div class="status" id="cstatus">Menunggu pemain lain…</div>
+    <button class="btn solo" type="button" id="solo" hidden>Main sendiri lawan Bot</button>
   </div>
   <div class="pad" id="padR" aria-label="Kanan"><svg viewBox="0 0 40 40"><path d="M12 6 L32 20 L12 34Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg></div>
   <div class="ping" id="ping"><i></i><span>–</span></div>
@@ -176,8 +178,14 @@ function renderState(m) {
   const st = $('cstatus'); st.classList.toggle('stun', !!m.stun);
   if (m.phase === 'lobby') st.textContent = m.other ? 'Bersiap, sebentar lagi mulai!' : 'Menunggu pemain lain…';
   else if (m.phase === 'count') st.textContent = 'Siap-siap!';
+  else if (m.phase === 'wait') st.textContent = 'Ronde sedang berjalan. Tunggu ronde berikutnya!';
   else if (m.phase === 'play') st.textContent = m.stun ? 'Kena bom! Pusing…' : `Sisa waktu ${Math.floor(m.time / 60)}:${String(m.time % 60).padStart(2, '0')}`;
+  if (m.phase === 'lobby' && m.canSolo) st.textContent = 'Menunggu teman scan QR satunya…';
+  $('solo').hidden = !(m.phase === 'lobby' && m.canSolo);
+  if ($('solo').hidden) $('solo').disabled = false;
 }
+// alone in the lobby: start a round against the bot instead of waiting for a second player
+$('solo').addEventListener('click', () => { $('solo').disabled = true; sendWS({ t: 'solo' }); });
 
 // ---- buttons: hold to move; last pressed wins ----
 const held = [];

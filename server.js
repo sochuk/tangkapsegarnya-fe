@@ -222,6 +222,7 @@ wss.on('connection', (ws) => {
       if (m.t === 'ping') return send(ws, { t: 'pong', ts: m.ts });
       if (m.t === 'in') send(room.host, { t: 'in', slot: ws.slot, dir: Math.max(-1, Math.min(1, Number(m.dir) || 0)) });
       if (m.t === 'ready') send(room.host, { t: 'ready', slot: ws.slot });
+      if (m.t === 'solo') send(room.host, { t: 'solo', slot: ws.slot });
       if (m.t === 'leave') { room.players[ws.slot] = null; pushPlayers(room); }
     }
   });
