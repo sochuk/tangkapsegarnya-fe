@@ -11,7 +11,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#0b2a45;overflow:hidden;font-family:"Fredoka","Trebuchet MS",Arial,sans-serif;color:var(--ink);user-select:none}
 #stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden}
-canvas{position:absolute;inset:0;width:1920px;height:1080px}
+canvas{position:absolute;inset:0;width:100%;height:100%}
 .layer{position:absolute;inset:0}
 .title{font-weight:700;color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;text-shadow:0 12px 0 var(--ink),0 0 40px #9fe8ff;line-height:1;text-align:center}
 .card{background:linear-gradient(#fff,#e6f6ff);border:7px solid var(--ink);border-radius:40px;box-shadow:inset 0 10px 0 #fff,0 12px 0 var(--ink),0 24px 40px #0a3a7a44}
@@ -58,6 +58,29 @@ canvas{position:absolute;inset:0;width:1920px;height:1080px}
 .brk span:last-child{font-weight:700}
 .rcard.many .big{font-size:110px}.rcard.many .brk{font-size:26px;grid-template-columns:48px 1fr auto}.rcard.many .brk img{width:48px;height:48px}
 #blocked{display:grid;place-items:center;background:#0b2a45;z-index:20}
+
+/* portrait screens (1080×1920 stage) */
+body.portrait #lobby{gap:40px;padding:0 40px 120px}
+body.portrait #lobby .title{font-size:104px;max-width:1000px}
+body.portrait .sub{font-size:38px;max-width:1000px}
+body.portrait .qcards{gap:40px}
+body.portrait .qcard{width:460px}
+body.portrait .qcard img{width:340px;height:340px}
+body.portrait .codebox{max-width:1000px;border-radius:40px}
+body.portrait #lobbymsg{border-radius:40px!important}
+body.portrait #hint{right:30px;bottom:90px}
+body.portrait #hud{top:40px;left:30px;right:30px}
+body.portrait #hud .pill{font-size:36px;padding:10px 28px;gap:14px}
+body.portrait #hud .pill strong{font-size:60px}
+body.portrait #hud .name{font-size:28px;max-width:200px}
+body.portrait #hud .time{position:absolute;left:50%;top:150px;transform:translateX(-50%);font-size:76px}
+body.portrait #count .title{font-size:260px}
+body.portrait #results{gap:36px;padding:0 40px}
+body.portrait #results .title{font-size:110px;max-width:1000px}
+body.portrait .rcards{flex-direction:column;gap:44px}
+body.portrait .rcard{width:860px}
+body.portrait .rcard .big{font-size:130px}
+body.portrait #blocked .card{max-width:960px;padding:50px}
 #blocked .card{padding:60px 80px;text-align:center;display:grid;gap:20px;max-width:1200px}
 #blocked .big{font-size:64px;font-weight:700}
 #blocked .msg{font-size:36px;font-weight:600}
@@ -109,15 +132,37 @@ canvas{position:absolute;inset:0;width:1920px;height:1080px}
 const CFG = { ...TS_DEFAULTS.rules };
 let CONF = TS_mergeConfig({}), CONF_JSON = '', ITEMS = [];
 const ROUND_OVERRIDE = (() => { const v = +new URLSearchParams(location.search).get('round'); return v > 0 ? v : 0; })();
-const W = 1920, H = 1080;
+// Stage is 1920×1080 on landscape screens and 1080×1920 on portrait ones (billboards come in both).
+// Fall and catcher speeds scale with the stage so a round feels the same either way.
+let W = 1920, H = 1080, PORTRAIT = false, FALL_K = 1, MOVE_K = 1, booted = false;
 const fmtPts = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 // billboard share link (/s/<token>) from the CMS; empty = default theme (operator / testing)
 const LINK = (location.pathname.match(/^\/s\/([A-Za-z0-9_-]{8,40})\/?$/) || [])[1] || '';
 
 // ===================== stage scaling =====================
 const stage = document.getElementById('stage');
-function fit() { const k = Math.min(innerWidth / W, innerHeight / H); stage.style.transform = `scale(${k}) translate(-50%,-50%)`; }
-addEventListener('resize', fit); fit();
+function setOrientation(portrait) {
+  const oldW = W, oldH = H;
+  PORTRAIT = portrait; W = portrait ? 1080 : 1920; H = portrait ? 1920 : 1080;
+  FALL_K = H / 1080; MOVE_K = W / 1920;
+  stage.style.width = W + 'px'; stage.style.height = H + 'px';
+  const c = document.getElementById('cv'); c.width = W; c.height = H;
+  document.body.classList.toggle('portrait', portrait);
+  if (!booted) return;
+  // keep whatever is on screen in place, proportionally
+  CY = H - 30 - CH;
+  for (const s of [1, 2]) P[s].x = Math.max(0, Math.min(W - CW, (P[s].x + CW / 2) * W / oldW - CW / 2));
+  for (const it of game.items) { it.x *= W / oldW; it.y *= H / oldH; it.speed *= H / oldH; }
+  for (const f of game.fx) { f.x *= W / oldW; f.y *= H / oldH; }
+}
+function fit() {
+  const vw = document.documentElement.clientWidth || innerWidth, vh = document.documentElement.clientHeight || innerHeight;
+  const portrait = vh > vw;
+  if (portrait !== PORTRAIT || !fit.done) { fit.done = true; setOrientation(portrait); }
+  const k = Math.min(vw / W, vh / H); stage.style.transform = `scale(${k}) translate(-50%,-50%)`;
+}
+addEventListener('resize', fit); visualViewport?.addEventListener('resize', fit); fit();
+setInterval(fit, 2000); // some kiosk/TV browsers change size without a resize event
 const $ = (id) => document.getElementById(id);
 function toggleFs() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.(); }
 $('fsbtn').onclick = () => { toggleFs(); audio(); };
@@ -134,13 +179,14 @@ function builtinSprite(it) { if (!BUILTIN.includes(it.sprite)) return null; retu
 function loadSound(url) { if (!url) return null; const a = new Audio(url); a.preload = 'auto'; return a; }
 let SND = {}, music = null;
 async function applyConfig(conf) {
-  const [items, c1, c2, bg] = await Promise.all([
+  const [items, c1, c2, bg, bgP] = await Promise.all([
     Promise.all(conf.items.map(async it => ({ ...it, img: await loadAsset(it.image, builtinSprite(it)) }))),
-    loadAsset(conf.assets.catcher1, SPR.catcher(1)), loadAsset(conf.assets.catcher2, SPR.catcher(2)), loadAsset(conf.assets.background, SPR.background())
+    loadAsset(conf.assets.catcher1, SPR.catcher(1)), loadAsset(conf.assets.catcher2, SPR.catcher(2)), loadAsset(conf.assets.background, SPR.background()),
+    loadAsset(conf.assets.backgroundPortrait, null)
   ]);
   const usable = items.filter(i => i.img);
   if (!usable.length) return false;
-  CONF = conf; ITEMS = usable; IMG.c1 = c1; IMG.c2 = c2; IMG.bg = bg;
+  CONF = conf; ITEMS = usable; IMG.c1 = c1; IMG.c2 = c2; IMG.bg = bg; IMG.bgP = bgP;
   Object.assign(CFG, conf.rules); if (ROUND_OVERRIDE) CFG.roundSeconds = ROUND_OVERRIDE;
   $('ttitle').textContent = conf.texts.title; $('lobbysub').textContent = conf.texts.lobbySubtitle;
   document.title = conf.texts.title + ' · Layar Utama';
@@ -232,7 +278,7 @@ addEventListener('keyup', (e) => { if (KEYS[e.code]) { const [s, k] = KEYS[e.cod
 
 // ===================== game state =====================
 const game = { phase: 'lobby', t: 0, timeLeft: CFG.roundSeconds, items: [], fx: [], spawnT: 0, autoT: null, resultsT: 0, countT: 0, lastSec: null, shake: 0, forced: false, bot: 0, soloAt: 0 };
-const CW = 300, CH = 169, CY = H - 30 - CH;
+const CW = 300, CH = 169; let CY = H - 30 - CH;
 function newPlayer(s) { return { x: s === 1 ? W * 0.3 - CW / 2 : W * 0.7 - CW / 2, score: 0, stun: 0, counts: {}, flash: 0 }; }
 const P = { 1: newPlayer(1), 2: newPlayer(2) };
 function nameOf(s) { return game.bot === s ? CONF.texts.botName : (players[s]?.name || ('Pemain ' + s)); }
@@ -250,7 +296,7 @@ function botStep(dt) {
     let best = null, bestScore = -Infinity;
     for (const it of game.items) {
       const tLand = (rimY - (it.y + it.size / 2)) / it.speed; if (tLand < 0.05) continue;
-      const reach = Math.abs(it.x - cx) / (CFG.catcherSpeed * 0.65);
+      const reach = Math.abs(it.x - cx) / (CFG.catcherSpeed * MOVE_K * 0.65);
       if (it.def.type === 'bomb' || it.def.points <= 0 || reach > tLand + 0.1) continue;
       const sc = it.def.points / (1 + tLand) + (Math.random() - 0.5) * 6;
       if (sc > bestScore) { bestScore = sc; best = it; }
@@ -311,7 +357,7 @@ function startCountdown(forced, botSlot = 0) {
   clearTimeout(game.autoT); game.soloAt = 0;
   game.forced = forced; game.bot = botSlot; bot.dir = 0; bot.target = null; bot.aim = null;
   P[1] = newPlayer(1); P[2] = newPlayer(2); game.items = []; game.fx = []; game.timeLeft = CFG.roundSeconds; game.spawnT = 0.5; game.t = 0;
-  $('n1').textContent = nameOf(1); $('n2').textContent = nameOf(2);
+  $('n1').textContent = nameOf(1); $('n2').textContent = nameOf(2); $('s1').textContent = 0; $('s2').textContent = 0;
   game.countT = 3.999; game.lastSec = null; setPhase('count');
 }
 function endRound() {
@@ -352,7 +398,7 @@ function pickItem() {
 function spawn() {
   const def = pickItem(); const prog = 1 - game.timeLeft / CFG.roundSeconds;
   const size = def.size;
-  const speed = CFG.fallStart + (CFG.fallEnd - CFG.fallStart) * prog + (Math.random() * 120 - 60) + (def.type === 'bonus' ? 80 : 0);
+  const speed = (CFG.fallStart + (CFG.fallEnd - CFG.fallStart) * prog + (Math.random() * 120 - 60) + (def.type === 'bonus' ? 80 : 0)) * FALL_K;
   game.items.push({ def, x: 90 + Math.random() * (W - 180), y: -size, size, speed, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 2.2 });
 }
 function addFx(x, y, text, color) { game.fx.push({ x, y, text, color, life: 1 }); }
@@ -383,7 +429,7 @@ function update(dt) {
     const p = P[s];
     if (p.stun > 0) { p.stun -= dt; if (p.stun <= 0) sendState(s); continue; }
     if (!active(s)) continue;
-    p.x = Math.max(0, Math.min(W - CW, p.x + dirOf(s) * CFG.catcherSpeed * dt));
+    p.x = Math.max(0, Math.min(W - CW, p.x + dirOf(s) * CFG.catcherSpeed * MOVE_K * dt));
   }
   botStep(dt);
   // spawn
@@ -426,7 +472,7 @@ const cv = $('cv'), ctx = cv.getContext('2d');
 function draw() {
   ctx.save();
   if (game.shake > 0) { ctx.translate((Math.random() - .5) * 24 * game.shake, (Math.random() - .5) * 24 * game.shake); }
-  if (IMG.bg) drawCover(IMG.bg, -20, -20, W + 40, H + 40);
+  const bgImg = (PORTRAIT && IMG.bgP) || IMG.bg; if (bgImg) drawCover(bgImg, -20, -20, W + 40, H + 40);
   if (game.phase === 'play' || game.phase === 'count') {
     for (const it of game.items) {
       ctx.save(); ctx.translate(it.x, it.y);
@@ -471,6 +517,7 @@ function showBlocked(msg) {
   $('blockedmsg').textContent = msg; $('blocked').hidden = false; $('net').hidden = true; $('hint').hidden = true; $('fsbtn').hidden = true;
   setTimeout(async () => { const r = await TS_fetchConfig(LINK); if (!r.blocked) location.reload(); else showBlocked(r.blocked); }, 60000);
 }
+booted = true;
 TS_loadConfig(LINK).then(async ({ conf, blocked }) => {
   if (blocked) return showBlocked(blocked);
   if (!(await applyConfig(conf))) { conf = TS_mergeConfig({}); await applyConfig(conf); }

@@ -28,7 +28,7 @@ window.TS_DEFAULTS = {
     { id: 'flavor', name: 'Botol rasa buah', sprite: 'flavor', image: '', type: 'bonus', group: 'Rasa', points: 20, weight: 8, size: 130, color: '#ff3d7f' },
     { id: 'bomb', name: 'Bom', sprite: 'bomb', image: '', type: 'bomb', group: 'Bom', points: -15, weight: 18, size: 120, color: '#2b2f3a' }
   ],
-  assets: { background: '', phoneBackground: '', catcher1: '', catcher2: '' },
+  assets: { background: '', backgroundPortrait: '', phoneBackground: '', catcher1: '', catcher2: '' },
   sounds: { normal: '', bonus: '', bomb: '', music: '' }
 };
 
