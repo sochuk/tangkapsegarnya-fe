@@ -28,6 +28,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 .qcard .who{font-size:46px;font-weight:700;line-height:1}
 .qcard .st{font-size:32px;font-weight:600;line-height:1.1;min-height:36px}
 .qcard.on{outline:10px solid #7dffb0;outline-offset:6px}
+/* a taken slot hides its QR so nobody else can scan it */
+.qcard .filled{display:none;width:300px;height:300px;border-radius:16px;background:#e8fff1;place-items:center;font-size:170px;font-weight:700;color:var(--ok);line-height:1}
+.qcard.on img{display:none}.qcard.on .filled{display:grid}
+body.portrait .qcard .filled{width:340px;height:340px}
 .codebox{font-size:34px;font-weight:600;text-align:center;background:#ffffffd9;border-radius:999px;padding:10px 34px}
 .codebox b{font-size:56px;letter-spacing:10px;background:#fff;border:6px solid var(--ink);border-radius:20px;padding:0 20px;margin:0 8px;display:inline-block;vertical-align:middle}
 #net{position:absolute;right:30px;top:24px;font-size:26px;font-weight:600;background:#ffffffcc;border-radius:999px;padding:8px 22px}
@@ -95,8 +99,8 @@ body.portrait #blocked .card{max-width:960px;padding:50px}
     <div class="title" id="ttitle">Tangkap Segarnya!</div>
     <div class="sub" id="lobbysub">Pindai QR dengan HP kamu untuk ikut main</div>
     <div class="qcards">
-      <div class="qcard card" id="q1"><img id="qr1" alt="QR Pemain 1"><div class="who" style="color:var(--p1)">PEMAIN 1</div><div class="st" id="st1">Menunggu pemain…</div></div>
-      <div class="qcard card" id="q2"><img id="qr2" alt="QR Pemain 2"><div class="who" style="color:var(--p2)">PEMAIN 2</div><div class="st" id="st2">Menunggu pemain…</div></div>
+      <div class="qcard card" id="q1"><img id="qr1" alt="QR Pemain 1"><div class="filled" aria-hidden="true">✓</div><div class="who" style="color:var(--p1)">PEMAIN 1</div><div class="st" id="st1">Menunggu pemain…</div></div>
+      <div class="qcard card" id="q2"><img id="qr2" alt="QR Pemain 2"><div class="filled" aria-hidden="true">✓</div><div class="who" style="color:var(--p2)">PEMAIN 2</div><div class="st" id="st2">Menunggu pemain…</div></div>
     </div>
     <div class="codebox">Tidak bisa pindai? Buka <span id="joinhost">…</span> lalu masukkan kode <b id="code">····</b></div>
     <div class="sub" id="lobbymsg" style="background:#ffffffd9;border-radius:999px;padding:6px 30px">Ronde 60 detik dimulai otomatis saat kedua pemain siap</div>
@@ -267,7 +271,7 @@ function renderLobbyCodes() {
 
 // ===================== input =====================
 const input = { 1: { remote: 0, kL: false, kR: false }, 2: { remote: 0, kL: false, kR: false } };
-function dirOf(s) { if (game.bot === s) return bot.dir; const i = input[s]; const k = (i.kR ? 1 : 0) - (i.kL ? 1 : 0); return k || i.remote; }
+function dirOf(s) { const i = input[s]; const k = (i.kR ? 1 : 0) - (i.kL ? 1 : 0); return k || i.remote; }
 const KEYS = { KeyA: [1, 'kL'], KeyD: [1, 'kR'], ArrowLeft: [2, 'kL'], ArrowRight: [2, 'kR'] };
 addEventListener('keydown', (e) => {
   audio();
@@ -278,43 +282,12 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (KEYS[e.code]) { const [s, k] = KEYS[e.code]; input[s][k] = false; } });
 
 // ===================== game state =====================
-const game = { phase: 'lobby', t: 0, timeLeft: CFG.roundSeconds, items: [], fx: [], spawnT: 0, autoT: null, resultsT: 0, countT: 0, lastSec: null, shake: 0, forced: false, bot: 0, soloAt: 0 };
+const game = { phase: 'lobby', t: 0, timeLeft: CFG.roundSeconds, items: [], fx: [], spawnT: 0, autoT: null, resultsT: 0, countT: 0, lastSec: null, shake: 0, forced: false };
 const CW = 300, CH = 169; let CY = H - 30 - CH;
 function newPlayer(s) { return { x: s === 1 ? W * 0.3 - CW / 2 : W * 0.7 - CW / 2, score: 0, stun: 0, counts: {}, flash: 0 }; }
 const P = { 1: newPlayer(1), 2: newPlayer(2) };
-function nameOf(s) { return game.bot === s ? CONF.texts.botName : (players[s]?.name || ('Pemain ' + s)); }
-function active(s) { return game.bot === s || !!players[s] || game.forced; }
-
-// Bot opponent for a lone player: chases reachable good items, dodges bombs, reacts with a delay and
-// sometimes misjudges, so a human who tries can win.
-const bot = { dir: 0, think: 0, target: null };
-function botStep(dt) {
-  const s = game.bot; if (!s) return;
-  const p = P[s], cx = p.x + CW / 2, rimY = CY + CH * 0.16;
-  bot.think -= dt;
-  if (bot.think <= 0) {
-    bot.think = 0.22 + Math.random() * 0.2;
-    let best = null, bestScore = -Infinity;
-    for (const it of game.items) {
-      const tLand = (rimY - (it.y + it.size / 2)) / it.speed; if (tLand < 0.05) continue;
-      const reach = Math.abs(it.x - cx) / (CFG.catcherSpeed * MOVE_K * 0.65);
-      if (it.def.type === 'bomb' || it.def.points <= 0 || reach > tLand + 0.1) continue;
-      const sc = it.def.points / (1 + tLand) + (Math.random() - 0.5) * 6;
-      if (sc > bestScore) { bestScore = sc; best = it; }
-    }
-    bot.target = Math.random() < 0.28 ? null : best; // occasional lapse
-    bot.aim = bot.target ? bot.target.x + (Math.random() - 0.5) * 80 : (bot.aim ?? cx);
-  }
-  let want = bot.target && game.items.includes(bot.target) ? bot.aim : (bot.aim ?? cx);
-  // dodge a bomb about to land on us
-  for (const it of game.items) {
-    if (it.def.type !== 'bomb') continue;
-    const tLand = (rimY - (it.y + it.size / 2)) / it.speed;
-    if (tLand > 0 && tLand < 0.45 && Math.abs(it.x - cx) < CW / 2 + 10) want = it.x < cx ? cx + CW : cx - CW;
-  }
-  const d = want - cx;
-  bot.dir = Math.abs(d) < 18 ? 0 : Math.sign(d) * 0.65;
-}
+function nameOf(s) { return players[s]?.name || ('Pemain ' + s); }
+function active(s) { return !!players[s] || game.forced; }
 
 // a phone that went offline (closed the tab, lost signal) gives its slot back after a while,
 // so an abandoned slot never locks a public billboard
@@ -331,18 +304,15 @@ function onPlayers() {
     $('st' + s).innerHTML = p ? (p.online ? `<span style="color:var(--ok)">✓ ${esc(p.name)} siap</span>` : `<span style="color:var(--bad)">${esc(p.name)} menyambung ulang…</span>`) : 'Menunggu pemain…';
   }
   if (game.phase === 'lobby') {
+    // a round needs two players; one alone keeps waiting for the second
     const both = players[1]?.online && players[2]?.online;
-    const alone = [1, 2].find(s => players[s]?.online && !players[3 - s]);
-    clearTimeout(game.autoT); game.soloAt = 0;
+    const alone = [1, 2].some(s => players[s]?.online) && !both;
+    clearTimeout(game.autoT);
     if (both) { $('lobbymsg').textContent = `Bersiap! Mulai dalam ${CFG.autoStartDelay} detik…`; game.autoT = setTimeout(() => startCountdown(false), CFG.autoStartDelay * 1000); }
-    else if (alone && CFG.soloWaitSeconds > 0) { game.soloAt = performance.now() + CFG.soloWaitSeconds * 1000; game.autoT = setTimeout(() => startCountdown(false, 3 - alone), CFG.soloWaitSeconds * 1000); lobbySoloMsg(); }
+    else if (alone) $('lobbymsg').textContent = 'Menunggu 1 pemain lagi. Ajak teman scan QR satunya!';
     else $('lobbymsg').textContent = `Ronde ${CFG.roundSeconds} detik dimulai otomatis saat kedua pemain siap`;
   }
   for (const s of [1, 2]) sendState(s);
-}
-function lobbySoloMsg() {
-  const left = Math.max(0, Math.ceil((game.soloAt - performance.now()) / 1000));
-  $('lobbymsg').textContent = `Ajak teman scan QR satunya! Kalau tidak, kamu lawan ${CONF.texts.botName} dalam ${left} detik`;
 }
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
@@ -352,11 +322,11 @@ function setPhase(ph) {
   $('hint').hidden = ph !== 'lobby' || !!LINK; $('fsbtn').hidden = ph !== 'lobby' || !!LINK;
   showNet(); syncMusic(); for (const s of [1, 2]) sendState(s);
 }
-function startCountdown(forced, botSlot = 0) {
+function startCountdown(forced) {
   if (game.phase !== 'lobby') return;
-  if (botSlot && (players[botSlot] || !players[3 - botSlot]?.online)) { onPlayers(); return; } // someone joined / left meanwhile
-  clearTimeout(game.autoT); game.soloAt = 0;
-  game.forced = forced; game.bot = botSlot; bot.dir = 0; bot.target = null; bot.aim = null;
+  if (!forced && !(players[1]?.online && players[2]?.online)) { onPlayers(); return; } // someone left meanwhile
+  clearTimeout(game.autoT);
+  game.forced = forced;
   P[1] = newPlayer(1); P[2] = newPlayer(2); game.items = []; game.fx = []; game.timeLeft = CFG.roundSeconds; game.spawnT = 0.5; game.t = 0;
   $('n1').textContent = nameOf(1); $('n2').textContent = nameOf(2); $('s1').textContent = 0; $('s2').textContent = 0;
   game.countT = 3.999; game.lastSec = null; setPhase('count');
@@ -372,21 +342,20 @@ function endRound() {
     $('r' + s).classList.toggle('many', groups.length > 4);
     $('r' + s).innerHTML = `<div class="who" style="color:var(--p${s})">${esc(nameOf(s)).toUpperCase()}</div><div class="big">${p.score}</div>
       ${groups.map(g => row(ITEMS.find(i => i.group === g).img.src, g, c[g]?.n || 0, c[g]?.pts || 0)).join('')}`;
-    if (game.bot !== s) toPlayer(s, { t: 'result', score: p.score, other: s === 1 ? b : a, outcome: a === b ? 'tie' : (win ? 'win' : 'lose') });
+    toPlayer(s, { t: 'result', score: p.score, other: s === 1 ? b : a, outcome: a === b ? 'tie' : (win ? 'win' : 'lose') });
   }
   SFX.flavor();
 }
 function row(src, group, n, pts) { return `<div class="brk"><img src="${esc(src)}" alt="${esc(group)}" title="${esc(group)}"><span>× ${n}</span><span>${fmtPts(pts)}</span></div>`; }
 function toLobby() {
-  // free the slots that just played; someone who joined the bot's slot mid-round keeps it for the next round
-  sendWS({ t: 'kick', slots: [1, 2].filter(s => s !== game.bot) });
-  game.forced = false; game.bot = 0; game.items = []; game.fx = [];
+  sendWS({ t: 'kick', slots: [1, 2] });
+  sendWS({ t: 'rotate' }); // fresh code + QR for the next pair; the previous players must scan again
+  game.forced = false; game.items = []; game.fx = [];
   setPhase('lobby'); onPlayers(); refreshConfig();
 }
 function sendState(s) {
   if (!players[s]) return;
-  if (game.bot === s) return toPlayer(s, { t: 'state', phase: game.phase === 'lobby' ? 'lobby' : 'wait', score: 0, time: Math.ceil(game.timeLeft), stun: false, other: false });
-  toPlayer(s, { t: 'state', phase: game.phase, score: P[s].score, time: Math.ceil(game.timeLeft), stun: P[s].stun > 0, other: !!players[3 - s]?.online || !!game.bot });
+  toPlayer(s, { t: 'state', phase: game.phase, score: P[s].score, time: Math.ceil(game.timeLeft), stun: P[s].stun > 0, other: !!players[3 - s]?.online });
 }
 
 function pickItem() {
@@ -406,7 +375,6 @@ function addFx(x, y, text, color) { game.fx.push({ x, y, text, color, life: 1 })
 function splash(x, y, color) { for (let i = 0; i < 12; i++) { const a = Math.random() * Math.PI * 2, v = 200 + Math.random() * 300; game.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 250, r: 6 + Math.random() * 8, color, life: .7, dot: true }); } }
 
 function update(dt) {
-  if (game.phase === 'lobby' && game.soloAt) lobbySoloMsg();
   freeAbandonedSlots();
   if (game.phase === 'count') {
     game.countT -= dt; const n = Math.ceil(game.countT);
@@ -432,7 +400,6 @@ function update(dt) {
     if (!active(s)) continue;
     p.x = Math.max(0, Math.min(W - CW, p.x + dirOf(s) * CFG.catcherSpeed * MOVE_K * dt));
   }
-  botStep(dt);
   // spawn
   game.spawnT -= dt;
   if (game.spawnT <= 0) { spawn(); const prog = 1 - game.timeLeft / CFG.roundSeconds; game.spawnT = CFG.spawnStart + (CFG.spawnEnd - CFG.spawnStart) * prog; }

@@ -172,6 +172,15 @@ wss.on('connection', (ws) => {
         for (const s of (m.slots || [1, 2])) { const p = room.players[s]; if (p) { send(p.ws, { t: 'kicked' }); room.players[s] = null; } }
         pushPlayers(room);
       }
+      // new room code after every round: old QR links and typed codes stop working, so players who want
+      // another round have to scan the new QR on the screen
+      if (m.t === 'rotate') {
+        for (const s of [1, 2]) { const p = room.players[s]; if (p) { send(p.ws, { t: 'kicked' }); room.players[s] = null; } }
+        const next = newCode();
+        rooms.delete(ws.code); rooms.set(next, room); ws.code = next;
+        send(ws, { t: 'room', code: next });
+        pushPlayers(room);
+      }
       return;
     }
 
@@ -179,14 +188,17 @@ wss.on('connection', (ws) => {
     if (m.t === 'join') {
       const code = String(m.code || '').toUpperCase().trim();
       const room = rooms.get(code);
-      if (!room) return send(ws, { t: 'error', reason: 'room', text: 'Kode ruang tidak ditemukan. Cek lagi kode di layar besar.' });
+      if (!room) return send(ws, { t: 'error', reason: 'room', text: 'Kode sudah tidak berlaku atau salah. Scan ulang QR di layar besar.' });
       let slot = null;
       // reclaim by token (reconnect)
       for (const s of [1, 2]) if (room.players[s] && m.token && room.players[s].token === m.token) slot = s;
       if (!slot) {
         const want = Number(m.slot);
-        if ((want === 1 || want === 2) && !room.players[want]) slot = want;
-        else if (!room.players[1]) slot = 1; else if (!room.players[2]) slot = 2;
+        if (want === 1 || want === 2) {
+          // a QR belongs to one slot: scanning a taken one (e.g. from a photo) never moves you to the other slot
+          if (!room.players[want]) slot = want;
+          else if (!room.players[3 - want]) return send(ws, { t: 'error', reason: 'taken', text: `QR Pemain ${want} sudah dipakai. Scan QR Pemain ${3 - want} di layar besar.` });
+        } else if (!room.players[1]) slot = 1; else if (!room.players[2]) slot = 2;
       }
       if (!slot) return send(ws, { t: 'error', reason: 'full', text: 'Billboard ini sedang dipakai 2 pemain. Coba lagi setelah ronde selesai (sekitar 1 menit).' });
       const prev = room.players[slot];

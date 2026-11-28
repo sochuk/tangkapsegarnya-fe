@@ -85,7 +85,7 @@ input{font:600 22px "Fredoka",Arial,sans-serif;padding:12px 14px;border:3px soli
 
 <div id="rotate" class="over"><div><div class="phoneico"></div><div class="big">Putar HP kamu</div>Main lebih enak dengan posisi landscape</div></div>
 <div id="recon" class="over" hidden><div><div class="big">Menyambung ulang…</div>Tunggu sebentar, jangan tutup halaman ini</div></div>
-<div id="done" class="over" hidden><div class="card"><div class="title" style="font-size:30px" id="thanks">Terima kasih sudah main!</div><div id="donemsg">Skor kamu: 0</div><button class="btn" type="button" id="again">Main lagi</button></div></div>
+<div id="done" class="over" hidden><div class="card"><div class="title" style="font-size:30px" id="thanks">Terima kasih sudah main!</div><div id="donemsg">Skor kamu: 0</div><div style="font-weight:700">Mau main lagi? Scan ulang QR di layar besar.</div></div></div>
 
 <script src="/sprites.js"></script>
 <script src="/defaults.js"></script>
@@ -145,7 +145,8 @@ function connect() {
     }
     if (m.t === 'kicked') {
       joined = false; wantJoin = false; release(); document.body.classList.remove('inctrl');
-      store.set('tsTok_' + code, ''); $('done').hidden = false;
+      // the room code changes after each round: forget this session so a new round needs a fresh QR scan
+      store.set('tsTok_' + code, ''); store.set('tsSlot_' + code, ''); $('done').hidden = false;
     }
     if (m.t === 'pong') showPing(performance.now() - m.ts);
   };
@@ -163,7 +164,6 @@ $('jform').addEventListener('submit', (e) => {
   try { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch {}
   doJoin();
 });
-$('again').onclick = () => { $('done').hidden = true; wantSlot = 0; showJoin(); $('jname').focus(); };
 
 // auto rejoin if this tab already had a slot (reload / dropped connection)
 if (code && store.get('tsTok_' + code)) wantJoin = true;
@@ -176,7 +176,6 @@ function renderState(m) {
   const st = $('cstatus'); st.classList.toggle('stun', !!m.stun);
   if (m.phase === 'lobby') st.textContent = m.other ? 'Bersiap, sebentar lagi mulai!' : 'Menunggu pemain lain…';
   else if (m.phase === 'count') st.textContent = 'Siap-siap!';
-  else if (m.phase === 'wait') st.textContent = 'Ronde sedang berjalan. Kamu main di ronde berikutnya!';
   else if (m.phase === 'play') st.textContent = m.stun ? 'Kena bom! Pusing…' : `Sisa waktu ${Math.floor(m.time / 60)}:${String(m.time % 60).padStart(2, '0')}`;
 }
 

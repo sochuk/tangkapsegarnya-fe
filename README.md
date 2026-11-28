@@ -62,8 +62,9 @@ Data CMS (database dan file unggahan) ada di volume Docker `minigame-cms-data`. 
 Alur di billboard berjalan tanpa operator:
 
 - Pengunjung memindai QR Pemain 1 atau 2, mengisi nama, lalu menekan **Gabung**. Tema di HP mengikuti tema billboard.
-- Kalau dua pemain terhubung, ronde mulai setelah 3 detik. Kalau hanya satu pemain dan tidak ada yang bergabung dalam 10 detik, ia otomatis melawan Bot. Kedua angka ini bisa diatur di CMS.
-- Kalau seseorang memindai QR slot Bot saat ronde sedang berjalan, HP-nya menampilkan "kamu main di ronde berikutnya".
+- Ronde selalu butuh 2 pemain. Begitu keduanya terhubung, ronde mulai setelah 3 detik (bisa diatur di CMS). Pemain yang datang sendirian menunggu sampai ada pemain kedua.
+- Begitu slot Pemain 1 atau 2 terisi, QR slot itu disembunyikan (diganti tanda ✓). Memindai QR slot yang sudah terisi, misalnya dari foto, ditolak.
+- Setelah layar hasil, kedua pemain dikeluarkan dan kode ruang serta QR berganti. Pemain yang mau main lagi harus scan ulang QR yang baru; link dan kode lama tidak berlaku.
 - Kalau kedua slot sedang dipakai, pemain berikutnya mendapat pesan untuk mencoba lagi setelah ronde selesai. Tidak ada antrean.
 - Kalau HP pemain tertutup atau kehilangan sinyal lebih dari 20 detik saat di lobi, slotnya dibebaskan supaya billboard tidak terkunci.
 - Nama pemain yang mengandung kata kasar diganti menjadi "Pemain 1" atau "Pemain 2". Daftar katanya ada di `server.js` (`BAD_LONG` dan `BAD_WORD`).
@@ -89,7 +90,7 @@ Gambar, suara, teks, poin, peluang item, dan aturan ronde diatur lewat CMS di fo
 ## Struktur
 
 - `server.js`: server file statis, halaman billboard (`/s/<link>`), pembuat QR (`/qr.svg`), ruang WebSocket (1 layar + 2 pemain, sambung ulang otomatis), filter nama, dan penerus config/file dari CMS (`/config.json?link=…`, `/cms/uploads/*`).
-- `public/host.html`: layar besar (lobi, permainan, hasil, lawan Bot).
+- `public/host.html`: layar besar (lobi, permainan, hasil).
 - `public/play.html`: kontroler HP (landscape, tombol kiri/kanan, getar saat kena bom, indikator ping).
 - `public/sprites.js`: aset placeholder gaya "A + C".
 - `public/defaults.js`: config bawaan dan penggabung config dari CMS.
