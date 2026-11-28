@@ -67,6 +67,8 @@ Alur di billboard berjalan tanpa operator:
 - Setelah layar hasil, kedua pemain dikeluarkan dan kode ruang serta QR berganti. Pemain yang mau main lagi harus scan ulang QR yang baru; link dan kode lama tidak berlaku.
 - Kalau kedua slot sedang dipakai, pemain berikutnya mendapat pesan untuk mencoba lagi setelah ronde selesai. Tidak ada antrean.
 - Kalau HP pemain tertutup atau kehilangan sinyal lebih dari 20 detik saat di lobi, slotnya dibebaskan supaya billboard tidak terkunci.
+- Kalau kedua pemain menutup controller saat ronde berjalan, ronde diakhiri setelah 10 detik. Kalau hanya satu yang pergi, ronde tetap lanjut.
+- Satu ruang hanya dipegang satu layar. Kalau link billboard yang sama dibuka di layar atau tab lain, layar itu mendapat ruang dan QR sendiri, jadi tidak bisa merebut ronde yang sedang berjalan.
 - Nama pemain yang mengandung kata kasar diganti menjadi "Pemain 1" atau "Pemain 2". Daftar katanya ada di `server.js` (`BAD_LONG` dan `BAD_WORD`).
 - Kalau link dinonaktifkan atau masa berlakunya habis di CMS, billboard menampilkan "Game tidak tersedia" saat kembali ke lobi. Billboard mengecek ulang setiap menit dan pulih sendiri kalau link diaktifkan lagi.
 

@@ -245,13 +245,16 @@ addEventListener('pointerdown', audio);
 
 // ===================== network =====================
 const CODE_KEY = 'tsCode_' + (LINK || 'default');
+// identifies this browser tab across reloads/reconnects (sessionStorage is per tab), so the server can tell
+// "same screen coming back" from "another screen opened the same link"
+const HOST_ID = (() => { try { let id = sessionStorage.getItem('tsHostId'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('tsHostId', id); } return id; } catch { return Math.random().toString(36).slice(2); } })();
 let ws = null, code = (() => { try { return localStorage.getItem(CODE_KEY); } catch { return null; } })(), netOK = false;
 const players = { 1: null, 2: null };
 function sendWS(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function toPlayer(slot, msg) { sendWS({ t: 'toPlayer', slot, msg }); }
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + BASE + '/ws');
-  ws.onopen = () => { sendWS({ t: 'host', code, link: LINK }); };
+  ws.onopen = () => { sendWS({ t: 'host', code, link: LINK, hostId: HOST_ID }); };
   ws.onclose = () => { netOK = false; showNet(); setTimeout(connect, 1000); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
@@ -291,7 +294,7 @@ function active(s) { return !!players[s] || game.forced; }
 
 // a phone that went offline (closed the tab, lost signal) gives its slot back after a while,
 // so an abandoned slot never locks a public billboard
-const OFFLINE_FREE_MS = 20000, offlineSince = { 1: 0, 2: 0 };
+const OFFLINE_FREE_MS = 20000, BOTH_GONE_MS = 10000, offlineSince = { 1: 0, 2: 0 };
 function freeAbandonedSlots() {
   if (game.phase !== 'lobby') return;
   for (const s of [1, 2]) if (offlineSince[s] && performance.now() - offlineSince[s] > OFFLINE_FREE_MS) { offlineSince[s] = 0; sendWS({ t: 'kick', slots: [s] }); }
@@ -392,6 +395,8 @@ function update(dt) {
   const sec = Math.ceil(game.timeLeft);
   if (sec !== game.lastSec) { game.lastSec = sec; $('time').textContent = `${Math.floor(Math.max(0, sec) / 60)}:${String(Math.max(0, sec) % 60).padStart(2, '0')}`; $('time').classList.toggle('low', sec <= 10); if (sec <= 5 && sec > 0) SFX.tick(); for (const s of [1, 2]) sendState(s); }
   if (game.timeLeft <= 0) { game.timeLeft = 0; endRound(); return; }
+  // both controllers closed/disconnected for a while: nobody is playing, finish the round now
+  if (!game.forced && [1, 2].every(s => !players[s]?.online && (!players[s] || performance.now() - offlineSince[s] > BOTH_GONE_MS))) { endRound(); return; }
 
   // players
   for (const s of [1, 2]) {

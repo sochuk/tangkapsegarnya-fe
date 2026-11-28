@@ -152,12 +152,17 @@ wss.on('connection', (ws) => {
     if (m.t === 'host') {
       const link = typeof m.link === 'string' && LINK_RE.test(m.link) ? m.link : '';
       let code = typeof m.code === 'string' && /^[A-Z]{4}$/.test(m.code) ? m.code : null;
+      const hostId = typeof m.hostId === 'string' ? m.hostId.slice(0, 40) : '';
       let room = code && rooms.get(code);
       if (room && room.link !== link) { room = null; code = null; } // code taken by a billboard of another link
-      if (room) { if (room.host && room.host !== ws) try { room.host.close(); } catch {} room.host = ws; }
+      // the room's screen is still connected and this is a different screen (another tab/device opened the same
+      // link): give it a room of its own instead of taking over — otherwise the two screens kick each other forever
+      // and the round on the first screen never finishes. Same screen (reload, network blip) = same hostId = takeover.
+      if (room && room.host && room.host !== ws && room.host.readyState === 1 && room.hostId !== hostId) { room = null; code = null; }
+      if (room) { if (room.host && room.host !== ws) try { room.host.close(); } catch {} room.host = ws; room.hostId = hostId; }
       else {
         if (!code || rooms.has(code)) code = newCode(); // reclaim the billboard's previous code after a restart, so its QR stays the same
-        room = { host: ws, link, players: { 1: null, 2: null } }; rooms.set(code, room);
+        room = { host: ws, hostId, link, players: { 1: null, 2: null } }; rooms.set(code, room);
       }
       ws.role = 'host'; ws.code = code;
       send(ws, { t: 'room', code });
