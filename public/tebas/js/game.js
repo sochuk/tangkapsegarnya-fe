@@ -11,21 +11,14 @@
 
   /* ---------- config from the CMS (net.js) ---------- */
   const CF = TB.cfg, MODES = { '2p': true, cpu: !!CF.modes.cpu, on: !!CF.modes.online, solo: true };
-  // No CPU: a player scans, a friend has FRIEND_WAIT ms to scan too. Two phones → 2 pemain, else solo.
-  // Every score goes to today's top 10.
-  const SOLO = true, FRIEND_WAIT = 12000;
+  // No CPU, simple start: Pemain 1 picks on the phone "Main sendiri" (the round starts at once) or
+  // "Main berdua" (the screen waits for Pemain 2 to scan). Swipe control only. Every score goes to today's top 10.
+  const SOLO = true;
   function friendTick() {
-    if (!SOLO || S.scr !== 'menu') { S.friendAt = 0; return; }
-    const p1 = S.players[1] && online(1), p2 = S.players[2] && online(2);
-    if (p1 && p2) { S.friendAt = 0; return pick('2p'); }
-    if (!p1) { S.friendAt = 0; $('mhintS').textContent = 'Scan QR untuk main · sendiri atau berdua'; return; }
-    S.friendAt = S.friendAt || Date.now() + FRIEND_WAIT;
-    const left = Math.ceil((S.friendAt - Date.now()) / 1000);
-    if (left <= 0) { S.friendAt = 0; return pick('solo'); }
-    const t = `${S.players[1].name} siap! Teman mau ikut? Scan QR · mulai dalam ${left} detik`;
-    if ($('mhintS').textContent !== t) { $('mhintS').textContent = t; pushViews(); }
+    if (!SOLO) return;
+    const p1 = S.players[1] && online(1);
+    $('mhintS').textContent = p1 ? `${S.players[1].name}, pilih di HP: main sendiri atau berdua` : 'Scan QR untuk main · sendiri atau berdua';
   }
-  setInterval(friendTick, 500);
   if (SOLO) document.body.classList.add('solo');
   document.querySelector('.logo').innerHTML = esc(CF.texts.title1) + '<span>' + esc(CF.texts.title2) + '</span>';
   document.querySelector('.tag').textContent = CF.texts.tagline;
@@ -96,7 +89,7 @@
     oppReady: false, oppName: 'Lawan', snap: null
   };
   function show(id) { for (const s of ['menu', 'lobby', 'onl', 'cal', 'res']) $(s).classList.toggle('on', s === id); $('hud').classList.toggle('on', id === 'hud'); S.scr = id; qrUI(); renderBoard(); soundUI(); }
-  function seatsFull() { if (S.scr === 'menu') return SOLO ? !!(S.players[1] && S.players[2]) : !!S.players[1]; const one = S.scr === 'lobby' && S.mode !== '2p'; return one ? !!S.players[1] : !!(S.players[1] && S.players[2]); }
+  function seatsFull() { if (S.scr === 'menu') return !!S.players[1]; const one = S.scr === 'lobby' && S.mode !== '2p'; return one ? !!S.players[1] : !!(S.players[1] && S.players[2]); }
   function qrUI() { const id = S.scr; $('qr').classList.toggle('on', (id === 'menu' || id === 'lobby' || (id === 'onl' && S.role !== 'guest')) && !seatsFull()); }
 
   /* ---------- phones ---------- */
@@ -111,6 +104,18 @@
   const toPhone = (slot, msg) => tx({ t: 'toPlayer', slot, msg });
   const PLAY_URL = new URL('play.html', document.baseURI).href;
   const online = (s) => !!(S.players[s] && S.players[s].online);
+  // a phone that left (closed the browser) outside a round gives its seat back after 8 s,
+  // so the next player who scans becomes Pemain 1 instead of waiting behind an empty seat
+  const offAt = { 1: 0, 2: 0 };
+  setInterval(() => {
+    const idle = S.scr === 'menu' || S.scr === 'lobby' || S.scr === 'res';
+    for (const s of [1, 2]) {
+      if (!idle || !S.players[s] || online(s)) { offAt[s] = 0; continue; }
+      offAt[s] = offAt[s] || Date.now();
+      if (Date.now() - offAt[s] > 8000) { offAt[s] = 0; tx({ t: 'kick', slots: [s] }); }
+    }
+    if (S.scr === 'lobby' && !S.role && !S.players[1]) toMenu(); // Pemain 1 left the lobby: back to the start
+  }, 1000);
   function net(m) {
     if (m.t === 'room') {
       roomCode = S.code = m.code; try { sessionStorage.setItem('tebasCode', m.code); } catch (e) {}
@@ -121,7 +126,7 @@
     if (m.t === 'players') {
       for (const s of [1, 2]) { S.players[s] = m.players[s]; if (!m.players[s]) S.ctl[s] = null; }
       chips(); pushViews(); lobby(); qrUI();
-      friendTick(); // straight to the round: berdua if a friend scans in time, else sendiri
+      friendTick();
     }
     if (m.t === 'joined') { S.ctl[m.slot] = null; pushViews(); }
     if (m.t === 'b' && m.d) phone(m.slot, m.d);
@@ -139,7 +144,7 @@
   function pushViews() { for (const s of [1, 2]) if (S.players[s]) toPhone(s, viewFor(s)); }
   function viewFor(s) {
     const sc = S.scr, me = s - 1;
-    if (sc === 'menu' && SOLO) { const left = S.friendAt ? Math.max(0, Math.ceil((S.friendAt - Date.now()) / 1000)) : 0; return { t: 'v', v: 'wait', text: left ? `Ajak teman scan QR di layar besar · mulai sendiri dalam ${left} detik` : 'Bersiap…' }; }
+    if (sc === 'menu' && SOLO) return s === 1 ? { t: 'v', v: 'menu', simple: 1, modes: { twoPlayer: 1, cpu: 1, online: 0 } } : { t: 'v', v: 'wait', text: 'Menunggu Pemain 1 memilih mode…' };
     if (sc === 'menu') return s === 1 ? { t: 'v', v: 'menu', cpu: S.cpu, modes: CF.modes } : { t: 'v', v: 'wait', text: 'Menunggu Pemain 1 memilih mode…' };
     if (sc === 'onl') return { t: 'v', v: 'wait', text: 'Menyiapkan pertandingan online…', back: s === 1 };
     if (sc === 'lobby') {
@@ -166,7 +171,7 @@
     }
     if (d.k === 'sk') { if (S.scr !== 'hud') return; if (S.role === 'guest') { if (s === 1) oSend({ t: 'k' }); return; } if (S.game && need(s)) S.game.useSkill(me); return; }
     if (d.k === 'rd') { S.ctl[s] = { mode: d.d === 'sen' ? 'sen' : 'usap', ready: d.c !== 0 }; chips(); lobby(); pushViews(); if (S.role === 'guest' && s === 1) oSend({ t: 'rd', v: S.ctl[1].ready ? 1 : 0, n: S.names[0] }); maybeStart(); return; }
-    if (d.k === 'm' && s === 1 && S.scr === 'menu') { if (d.d === 'cpu') S.cpu = ['santai', 'sedang', 'jago'][d.e] || 'sedang'; if (d.d === 'host' || d.d === 'mm') return goOnline(d.d); if (d.d === 'jc') return; pick(d.d); return; }
+    if (d.k === 'm' && s === 1 && S.scr === 'menu') { if (d.d === 'cpu') S.cpu = ['santai', 'sedang', 'jago'][d.e] || 'sedang'; if (d.d === 'host' || d.d === 'mm') return goOnline(d.d); if (d.d === 'jc') return; pick(SOLO && d.d === 'cpu' ? 'solo' : d.d); return; }
     if (d.k === 'jc' && s === 1 && S.scr === 'menu') { $('jcode').value = d.d || ''; return goOnline('join'); }
     if (d.k === 'bk' && s === 1) return back();
     if (d.k === 'r' && s === 1 && S.scr === 'res') { if (d.d === 'again') again(); else toMenu(); return; }
@@ -199,7 +204,7 @@
     if (S.mode === 'cpu') rows.push(`<div class="slot ok"><div class="av" style="background:${CPUC}">CPU</div><div><b>CPU ${S.cpu[0].toUpperCase() + S.cpu.slice(1)}</b><span>Pedang hijau</span></div><em>✓</em></div>`);
     if (S.role) rows.push(`<div class="slot ${S.oppReady ? 'ok' : ''}"><div class="av" style="background:${COL[1]}">${S.role === 'host' ? 'P2' : 'P1'}</div><div><b>${esc(S.oppName)}</b><span>${S.oppReady ? 'Siap di layar lawan' : 'Menyiapkan HP di layar lawan…'}</span></div><em>${S.oppReady ? '✓' : ''}</em></div>`);
     $('lbSlots').innerHTML = rows.join('');
-    $('lbTitle').textContent = S.role ? 'Online · siapkan HP' : S.mode === 'cpu' ? 'Lawan CPU' : '2 Pemain';
+    $('lbTitle').textContent = S.role ? 'Online · siapkan HP' : S.mode === 'cpu' ? 'Lawan CPU' : S.mode === 'solo' ? 'Main sendiri' : '2 Pemain';
     // no mouse play on the billboard: the round starts by itself once every phone is ready
     $('lbStart').style.display = 'none';
     $('lbNote').textContent = 'Game mulai sendiri begitu semua HP siap.';

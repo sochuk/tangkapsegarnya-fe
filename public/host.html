@@ -397,9 +397,9 @@ function botStep(dt) {
   bot.dir = Math.abs(d) < 18 ? 0 : Math.sign(d) * 0.65;
 }
 // the phone of a player waiting alone asked to play against the bot
-// No bot: a player scans, then a friend has FRIEND_WAIT_MS to scan the second QR. Two players → a duel,
-// otherwise the round is solo. Every score goes to today's top 10. The phone can skip the wait ("Mulai sekarang").
-const NOBOT = true, FRIEND_WAIT_MS = 12000;
+// No bot: Pemain 1 picks on the phone "Main sendiri" (a solo round starts at once) or "Main berdua" (the QR for
+// Pemain 2 opens and the round starts when both are in). Every score goes to today's top 10.
+const NOBOT = true;
 function startSolo(slot) {
   if (game.phase !== 'lobby' || !players[slot]?.online || players[3 - slot]) return;
   if (NOBOT) return startCountdown(false, 0, slot);
@@ -417,18 +417,6 @@ function goHub() { backToHub = true; sendWS({ t: 'kick', slots: [1, 2] }); sendW
 function lobbyTimers() {
   if (game.phase !== 'lobby') return;
   const now = performance.now(), anyone = players[1] || players[2], one = [1, 2].filter((s) => players[s]);
-  if (NOBOT) {
-    if (!anyone) { game.soloAt = 0; if (FROM_HUB && !backToHub && now - (game.emptyAt || (game.emptyAt = now)) > HUB_IDLE_MS) goHub(); return; }
-    game.emptyAt = 0;
-    const s = [1, 2].find((k) => players[k]?.online);
-    if (one.length === 1 && s && game.soloAt) {
-      const left = Math.ceil((game.soloAt - now) / 1000);
-      if (left <= 0) { game.soloAt = 0; return startCountdown(false, 0, s); }
-      const msg = `${nameOf(s)} siap! Teman mau ikut? Scan QR Pemain ${3 - s} · mulai dalam ${left} detik`;
-      if ($('lobbymsg').textContent !== msg) { $('lobbymsg').textContent = msg; sendState(s); }
-    }
-    return;
-  }
   if (!anyone) { game.duo = false; game.joinAt = 0; if (FROM_HUB && !backToHub && now - (game.emptyAt || (game.emptyAt = now)) > HUB_IDLE_MS) goHub(); return; }
   game.emptyAt = 0;
   if (one.length === 1) {
@@ -452,23 +440,15 @@ function onPlayers() {
     const p = players[s];
     offlineSince[s] = p && !p.online ? (offlineSince[s] || performance.now()) : 0;
     $('q' + s).classList.toggle('on', !!p);
-    if (s === 2) $('q2').classList.toggle('locked', !NOBOT && !p && !game.duo);
+    if (s === 2) $('q2').classList.toggle('locked', !p && !game.duo);
     $('st' + s).innerHTML = p ? (p.online ? `<span style="color:var(--ok)">✓ ${esc(p.name)} siap</span>` : `<span style="color:var(--bad)">${esc(p.name)} menyambung ulang…</span>`)
-      : NOBOT ? (players[3 - s] ? 'Ajak teman scan di sini!' : 'Menunggu pemain…') : s === 2 && !game.duo ? 'Terbuka kalau Pemain 1 pilih main berdua' : 'Menunggu pemain…';
+      : s === 2 && !game.duo ? 'Terbuka kalau Pemain 1 pilih main berdua' : 'Menunggu pemain…';
   }
   if (game.phase === 'lobby') {
     // a round needs two players; one alone keeps waiting for the second
     const both = players[1]?.online && players[2]?.online;
     const alone = [1, 2].some(s => players[s]?.online) && !both;
     clearTimeout(game.autoT);
-    if (NOBOT) {
-      // fixed deadline from the first player's join (pushes from the phone must not keep resetting it)
-      if (both) { game.soloAt = 0; $('lobbymsg').textContent = `Main berdua! Mulai dalam ${CFG.autoStartDelay} detik…`; game.autoT = setTimeout(() => startCountdown(false), CFG.autoStartDelay * 1000); }
-      else if (alone) { game.soloAt = game.soloAt || performance.now() + FRIEND_WAIT_MS; lobbyTimers(); }
-      else { game.soloAt = 0; $('lobbymsg').textContent = 'Scan QR untuk mulai main · sendiri atau berdua'; }
-      for (const s of [1, 2]) sendState(s);
-      return;
-    }
     if (both) { $('lobbymsg').textContent = `Bersiap! Mulai dalam ${CFG.autoStartDelay} detik…`; game.autoT = setTimeout(() => startCountdown(false), CFG.autoStartDelay * 1000); }
     else if (alone && !game.duo) $('lobbymsg').textContent = `${nameOf([1, 2].find((s) => players[s]))} memilih di HP: main berdua atau sendiri…`;
     else if (alone) $('lobbymsg').textContent = 'Main berdua! Teman kamu scan QR Pemain 2 untuk ikut main.';
@@ -545,8 +525,7 @@ function sendState(s) {
   // canSolo: chose berdua but the friend is late → the phone offers "mulai sendiri saja"
   const alone = game.phase === 'lobby' && !players[3 - s];
   toPlayer(s, { t: 'state', phase: game.phase, score: P[s].score, time: Math.ceil(game.timeLeft), stun: P[s].stun > 0, other: !!players[3 - s]?.online || !!game.bot,
-    choose: !NOBOT && alone && !game.duo, duo: NOBOT ? alone : !!game.duo, canSolo: alone && (NOBOT || (!!game.duo && !!game.soloOffered)),
-    wait: NOBOT && alone && game.soloAt ? Math.max(0, Math.ceil((game.soloAt - performance.now()) / 1000)) : 0 });
+    choose: alone && !game.duo, duo: !!game.duo, canSolo: alone && !!game.duo && !!game.soloOffered });
 }
 
 function pickItem() {
@@ -558,7 +537,7 @@ function pickItem() {
 }
 function spawn() {
   const def = pickItem(); const prog = 1 - game.timeLeft / CFG.roundSeconds;
-  const size = def.size;
+  const size = def.size * (def.type === 'bomb' ? 1.15 : 1.35); // fruit drawn bigger on the billboard
   const speed = (CFG.fallStart + (CFG.fallEnd - CFG.fallStart) * prog + (Math.random() * 120 - 60) + (def.type === 'bonus' ? 80 : 0)) * FALL_K;
   game.items.push({ def, x: 90 + Math.random() * (W - 180), y: -size, size, speed, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 2.2 });
 }

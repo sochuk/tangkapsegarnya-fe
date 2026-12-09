@@ -216,6 +216,9 @@ input{width:100%;border:3px solid var(--ink);border-radius:14px;padding:12px;fon
       document.querySelector('[data-m="2p"]').style.display = md.twoPlayer ? '' : 'none';
       document.querySelector('[data-m="cpu"]').parentElement.style.display = md.cpu ? '' : 'none';
       document.querySelector('[data-m="host"]').closest('.card').style.display = md.online ? '' : 'none';
+      // simple start: no CPU levels, "main sendiri" starts right away
+      $('lvl').style.display = m.simple ? 'none' : ''; document.querySelector('[data-m="cpu"] small').textContent = m.simple ? 'Langsung main' : 'Lawan CPU';
+      document.querySelector('[data-m="2p"] small').textContent = m.simple ? 'Teman scan QR di layar besar' : 'Teman scan QR di layar besar';
       return show('vMenu', 'menu');
     }
     // gyro is switched off for now: every phone plays by swiping and is ready as soon as it is in the lobby

@@ -6,7 +6,8 @@
   const G = -11;
   const COUNT = 3;
   const FRUITS = ['jeruk', 'apel', 'stroberi', 'anggur', 'semangka'];
-  const RAD = { jeruk: 0.8, apel: 0.78, stroberi: 0.66, anggur: 0.85, semangka: 0.95, botol: 1.15, rasa: 1.2, landak: 0.62 };
+  const RAD = { jeruk: 1.08, apel: 1.06, stroberi: 0.95, // lime, peach, lychee: bigger on the billboard
+    anggur: 0.85, semangka: 0.95, botol: 1.15, rasa: 1.2, landak: 0.62 };
   // tunable from the CMS (Game.configure): round length, points, spawn chances, blade speed
   const CFG = { round: 60, cutSpeed: 7, pBotol: 0.11, pRasa: 0.04, pLandak: 0.11 };
   const FRESH3 = ['jeruk', 'apel', 'stroberi']; // drawn as lime, peach, lychee (AQUA Fruity Fresho)
