@@ -1,4 +1,5 @@
-// Tangkap Segarnya! — server: static files + WebSocket rooms (1 host screen, 2 phone players)
+// Mini-game server: static files + WebSocket rooms (1 host screen, 2 phone players) for every game
+// (Tangkap Segarnya! at /, Tebas Segar! at /tebas/). Config per game/theme comes from the CMS.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -36,11 +37,13 @@ async function fetchAsset(name) {
 // CMS says the link is unknown/disabled/expired → { status: 404/410 } and the cached copy is dropped.
 // CMS unreachable → last cached copy, so billboards keep running through a CMS outage.
 const LINK_RE = /^[A-Za-z0-9_-]{8,40}$/;
-async function getConfig(link) {
-  const cacheFile = path.join(CACHE, link ? `link-${link}.json` : 'config.json');
+const GAMES = ['tangkap', 'tebas'];
+async function getConfig(link, game = 'tangkap') {
+  if (!GAMES.includes(game)) game = 'tangkap';
+  const cacheFile = path.join(CACHE, link ? `link-${link}.json` : game === 'tangkap' ? 'config.json' : `config-${game}.json`);
   if (CMS_URL) {
     try {
-      const r = await fetch(link ? `${CMS_URL}/api/links/${link}/config` : `${CMS_URL}/api/config`, { signal: AbortSignal.timeout(2500) });
+      const r = await fetch(link ? `${CMS_URL}/api/links/${link}/config` : `${CMS_URL}/api/config?game=${game}`, { signal: AbortSignal.timeout(2500) });
       if (r.status === 404 || r.status === 410) {
         fs.promises.unlink(cacheFile).catch(() => {});
         return { status: r.status, text: await r.text(), source: 'cms' };
@@ -80,7 +83,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/config.json') {
     const link = url.searchParams.get('link') || '';
     if (link && !LINK_RE.test(link)) { res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end('{"error":"Link tidak ditemukan."}'); }
-    const { status, text, source } = await getConfig(link);
+    const { status, text, source } = await getConfig(link, url.searchParams.get('game') || 'tangkap');
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Config-Source': source });
     return res.end(text);
   }
@@ -100,7 +103,16 @@ const server = http.createServer(async (req, res) => {
     return res.end(svg);
   }
   let p = url.pathname;
-  if (p === '/' || /^\/s\/[A-Za-z0-9_-]{8,40}\/?$/.test(p)) p = '/host.html'; // /s/<link>: billboard screen for a CMS share link
+  if (p === '/tebas') { res.writeHead(301, { Location: BASE + '/tebas/' + url.search }); return res.end(); }
+  if (p === '/tebas/') p = '/tebas/index.html';
+  // /s/<link>: billboard screen for a CMS share link; the link's theme says which game to open
+  const sm = p.match(/^\/s\/([A-Za-z0-9_-]{8,40})\/?$/);
+  if (sm) {
+    p = '/host.html';
+    const { status, text } = await getConfig(sm[1]);
+    if (status === 200) { try { if (JSON.parse(text).game === 'tebas') p = '/tebas/index.html'; } catch {} }
+  }
+  if (p === '/') p = '/host.html';
   if (p === '/play' || p === '/main') p = '/play.html';
   const file = path.normalize(path.join(PUB, p));
   if (!file.startsWith(PUB)) { res.writeHead(403); return res.end(); }
@@ -110,13 +122,15 @@ const server = http.createServer(async (req, res) => {
     if (path.extname(file) === '.html') {
       // pages use root-absolute paths; point them at BASE and tell the scripts where they live
       data = data.toString('utf8').replace('<head>', `<head><script>window.TS_BASE=${JSON.stringify(BASE)}</script>`).replaceAll('src="/', `src="${BASE}/`);
+      // Tebas pages use relative paths; the base keeps them working when opened as /s/<link>
+      if (p.startsWith('/tebas/')) data = data.replace('<head>', `<head><base href="${BASE}/tebas/">`);
     }
     res.end(data);
   });
 });
 
 // ---- rooms ----
-const rooms = new Map(); // code -> { host, link, players: {1:{ws,token,name}|null, 2:...} }
+const rooms = new Map(); // code -> { host, game, link, players: {1:{ws,token,name}|null, 2:...} }
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 function newCode() {
   let c;
@@ -153,8 +167,9 @@ wss.on('connection', (ws) => {
       const link = typeof m.link === 'string' && LINK_RE.test(m.link) ? m.link : '';
       let code = typeof m.code === 'string' && /^[A-Z]{4}$/.test(m.code) ? m.code : null;
       const hostId = typeof m.hostId === 'string' ? m.hostId.slice(0, 40) : '';
+      const game = GAMES.includes(m.game) ? m.game : 'tangkap';
       let room = code && rooms.get(code);
-      if (room && room.link !== link) { room = null; code = null; } // code taken by a billboard of another link
+      if (room && (room.link !== link || room.game !== game)) { room = null; code = null; } // code taken by another billboard
       // the room's screen is still connected and this is a different screen (another tab/device opened the same
       // link): give it a room of its own instead of taking over — otherwise the two screens kick each other forever
       // and the round on the first screen never finishes. Same screen (reload, network blip) = same hostId = takeover.
@@ -162,7 +177,7 @@ wss.on('connection', (ws) => {
       if (room) { if (room.host && room.host !== ws) try { room.host.close(); } catch {} room.host = ws; room.hostId = hostId; }
       else {
         if (!code || rooms.has(code)) code = newCode(); // reclaim the billboard's previous code after a restart, so its QR stays the same
-        room = { host: ws, hostId, link, players: { 1: null, 2: null } }; rooms.set(code, room);
+        room = { host: ws, hostId, game, link, players: { 1: null, 2: null } }; rooms.set(code, room);
       }
       ws.role = 'host'; ws.code = code;
       send(ws, { t: 'room', code });
@@ -199,11 +214,12 @@ wss.on('connection', (ws) => {
       for (const s of [1, 2]) if (room.players[s] && m.token && room.players[s].token === m.token) slot = s;
       if (!slot) {
         const want = Number(m.slot);
-        if (want === 1 || want === 2) {
+        if (room.game === 'tangkap' && (want === 1 || want === 2)) {
           // a QR belongs to one slot: scanning a taken one (e.g. from a photo) never moves you to the other slot
           if (!room.players[want]) slot = want;
           else if (!room.players[3 - want]) return send(ws, { t: 'error', reason: 'taken', text: `QR Pemain ${want} sudah dipakai. Scan QR Pemain ${3 - want} di layar besar.` });
-        } else if (!room.players[1]) slot = 1; else if (!room.players[2]) slot = 2;
+        } else if ((want === 1 || want === 2) && !room.players[want]) slot = want;
+        else if (!room.players[1]) slot = 1; else if (!room.players[2]) slot = 2;
       }
       if (!slot) return send(ws, { t: 'error', reason: 'full', text: 'Billboard ini sedang dipakai 2 pemain. Coba lagi setelah ronde selesai (sekitar 1 menit).' });
       const prev = room.players[slot];
@@ -223,6 +239,14 @@ wss.on('connection', (ws) => {
       if (m.t === 'in') send(room.host, { t: 'in', slot: ws.slot, dir: Math.max(-1, Math.min(1, Number(m.dir) || 0)) });
       if (m.t === 'ready') send(room.host, { t: 'ready', slot: ws.slot });
       if (m.t === 'solo') send(room.host, { t: 'solo', slot: ws.slot });
+      if (m.t === 'b' && m.d && typeof m.d === 'object') {
+        const num = (v) => Math.max(-2, Math.min(2, Number(v) || 0));
+        const d = { k: String(m.d.k || '').slice(0, 8) };
+        if (typeof m.d.d === 'string') d.d = m.d.d.slice(0, 6);
+        for (const f of ['x', 'p', 'a', 'c']) if (m.d[f] != null) d[f] = num(m.d[f]);
+        if (m.d.e != null) d.e = Math.max(0, Math.min(5, Math.floor(Number(m.d.e) || 0)));
+        send(room.host, { t: 'b', slot: ws.slot, d });
+      }
       if (m.t === 'leave') { room.players[ws.slot] = null; pushPlayers(room); }
     }
   });
@@ -244,4 +268,4 @@ setInterval(() => {
   }
 }, 15000);
 
-server.listen(PORT, () => console.log(`Tangkap Segarnya! jalan di http://localhost:${PORT}${BASE}/  (CMS: ${CMS_URL || 'tidak dipakai'})`));
+server.listen(PORT, () => console.log(`Mini-game jalan di http://localhost:${PORT}${BASE}/ (Tangkap Segarnya!) dan ${BASE}/tebas/ (Tebas Segar!)  CMS: ${CMS_URL || 'tidak dipakai'}`));

@@ -1,4 +1,15 @@
-# Tangkap Segarnya!
+# Mini Game: Tangkap Segarnya! dan Tebas Segar!
+
+Satu server untuk beberapa game billboard. Layar besar menampilkan permainan, pemain memakai HP sebagai kontroler lewat QR. Semua game diatur dari satu CMS ([tangkapsegarnya-cms](https://github.com/sochuk/tangkapsegarnya-cms)).
+
+| Game | Layar besar | HP | Catatan |
+| --- | --- | --- | --- |
+| Tangkap Segarnya! | `/` | `/play` | 2D, tangkap botol dan buah |
+| Tebas Segar! | `/tebas/` | `/tebas/play.html` | 3D (Three.js), HP jadi pedang (Sensor atau Usap). Lihat [docs/TEBAS.md](docs/TEBAS.md) |
+
+Link billboard `/s/<token>` dari CMS otomatis membuka game sesuai tema link itu.
+
+## Tangkap Segarnya!
 
 ![Gameplay](docs/screenshot-gameplay.png)
 
@@ -22,6 +33,7 @@ Buka `http://localhost:3000` di layar besar. Supaya HP bisa ikut main lewat jari
 | Game (layar besar) | http://103.150.227.194:8090/ |
 | Link billboard | http://103.150.227.194:8090/s/&lt;token&gt; (dibuat di CMS) |
 | HP pemain | http://103.150.227.194:8090/play |
+| Tebas Segar! (layar besar) | http://103.150.227.194:8090/tebas/ |
 | CMS | http://103.150.227.194:8091/ |
 
 Game dan CMS berjalan sebagai container Docker (`minigame-fe` dan `minigame-cms`) dengan port sendiri, sehingga aplikasi lain di server (koperasiesdm.id dan lainnya di port 80/443) tidak tersentuh. Konfigurasinya ada di `deploy/vps/`.
