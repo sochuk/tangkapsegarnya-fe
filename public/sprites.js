@@ -197,6 +197,24 @@
     lychee: () => fresh((d) => `${FR.leaf(d, 46, 26, 0.9, -30)}${FR.lychee(d, 42, 52, 30)}${FR.lycheeFlesh(d, 68, 74, 20)}`),
     peach: () => fresh((d) => `${FR.leaf(d, 50, 20, 0.95, -20)}${FR.peach(d, 44, 50, 34)}${FR.peachHalf(d, 72, 76, 19)}`),
     lime: () => fresh((d) => `${FR.leaf(d, 50, 24, 0.9, -25)}${FR.lime(d, 42, 50, 30)}${FR.limeSlice(d, 70, 74, 21)}`),
+    // sea urchin (Fresho Slash hazard): glossy navy-purple body, long spikes, small warning face
+    urchin: () => fresh((d) => {
+      const body = FR.grad(d, [[0, '#9b7bff'], [0.45, '#4b2a9e'], [1, '#1a0b45']]);
+      const sp = FR.grad(d, [[0, '#2a1660'], [1, '#c9b8ff']], 'linear', 'x1="0" y1="0" x2="1" y2="0"');
+      let spikes = '';
+      for (let i = 0; i < 28; i++) {
+        const a = i / 28 * Math.PI * 2 + (i % 2) * 0.11, L = i % 2 ? 44 : 38, w = 0.09;
+        const x1 = 50 + Math.cos(a - w) * 22, y1 = 54 + Math.sin(a - w) * 22, x2 = 50 + Math.cos(a + w) * 22, y2 = 54 + Math.sin(a + w) * 22;
+        const tx = 50 + Math.cos(a) * L, ty = 54 + Math.sin(a) * L;
+        spikes += `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} L${tx.toFixed(1)} ${ty.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}Z" fill="${sp}" transform="rotate(0)"/>`;
+      }
+      return `${spikes}<circle cx="50" cy="54" r="25" fill="${body}"/>
+        ${Array.from({ length: 18 }, (_, i) => { const a = i * 2.4, r = 6 + (i * 5) % 16; return `<circle cx="${(50 + Math.cos(a) * r).toFixed(1)}" cy="${(54 + Math.sin(a) * r).toFixed(1)}" r="1.6" fill="#d6c8ff" opacity=".45"/>`; }).join('')}
+        <ellipse cx="41" cy="44" rx="7" ry="4" transform="rotate(-30 41 44)" fill="#fff" opacity=".6"/>
+        <path d="M40 55 l6 3 M60 55 l-6 3" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="44" cy="60" r="2.6" fill="#fff"/><circle cx="56" cy="60" r="2.6" fill="#fff"/>
+        <path d="M45 68 q5 -3 10 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+    }),
     mint: () => fresh((d) => `${FR.leaf(d, 18, 70, 2, -30)}${FR.leaf(d, 30, 88, 1.6, -60)}`),
     // background like the game screens in the proposal: deep-blue LED wall, light network, bokeh, ice, splash, fruit corners
     tunnel: (W = 1920, H = 1080) => {
