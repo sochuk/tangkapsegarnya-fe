@@ -79,6 +79,13 @@ Data CMS (database dan file unggahan) ada di volume Docker `minigame-cms-data`. 
 | `CMS_URL` | Alamat CMS (default `http://localhost:4000`; kosongkan untuk tanpa CMS) |
 | `BASE_PATH` | Sub-path kalau dilayani di belakang reverse proxy, misalnya `/minigame` |
 
+## Alamat HTTPS
+
+- Game: https://game.103-150-227-194.sslip.io (mode Sensor/gyro butuh HTTPS)
+- CMS: https://cms.103-150-227-194.sslip.io
+
+Disajikan lewat nginx milik koperasiesdm.id (`~/esdm-kasir/nginx/nginx.conf`, blok paling bawah) dengan sertifikat Let's Encrypt `minigame-sslip`, yang ikut diperpanjang oleh cron mingguan `/etc/cron.d/certbot-renew`. Alamat lama `http://103.150.227.194:8090` dan `:8091` tetap jalan.
+
 ## Pasang di billboard
 
 1. Di CMS, pilih tema, buka tab **Link billboard**, lalu **Buat link** untuk perusahaan billboard tersebut. Hasilnya berupa link seperti `https://alamat-game/s/2ZzT_LLcSgfb`.

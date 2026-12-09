@@ -31,7 +31,7 @@ services:
     container_name: minigame-cms
     ports: ["${CMS_PORT:-8091}:4000"]
     environment:
-      GAME_URL: ${GAME_URL:-http://103.150.227.194:8090}   # public game address, used for billboard links
+      GAME_URL: ${GAME_URL:-https://game.103-150-227-194.sslip.io}   # public game address, used for billboard links
     volumes: [data:/app/data]          # cms.db + admin-password.txt — keep this volume!
 
 volumes:
