@@ -123,7 +123,10 @@
   function net(m) {
     if (m.t === 'room') {
       roomCode = S.code = m.code; try { sessionStorage.setItem('tebasCode', m.code); } catch (e) {}
-      if (S.backToHub) { location.href = `${TB.BASE}/s/${TB.LINK}?c=${m.code}`; return; }
+      if (S.backToHub) { // back to the billboard menu, which holds this game in a frame (keeps fullscreen)
+        if (window.parent !== window) { try { ws.onclose = null; ws.close(); } catch (e) {} parent.postMessage({ t: 'hub-back', code: m.code }, location.origin); return; }
+        location.href = `${TB.BASE}/s/${TB.LINK}?c=${m.code}`; return;
+      }
       $('code').textContent = m.code; const url = PLAY_URL + '?c=' + m.code + (TB.LINK ? '&t=' + TB.LINK : '');
       $('url').textContent = url.replace(/^https?:\/\//, ''); $('qrimg').src = window.ssQR ? ssQR(url, '#12233a') : '';
     }

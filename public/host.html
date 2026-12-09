@@ -330,7 +330,7 @@ function connect() {
     if (m.t === 'board') { BOARD = Array.isArray(m.top) ? m.top : []; renderBoard(); }
     if (m.t === 'room') {
       netOK = true; showNet(); if (m.code !== code) { code = m.code; try { localStorage.setItem(CODE_KEY, code); } catch {} } renderLobbyCodes();
-      if (backToHub) { location.href = `${BASE}/s/${LINK}?c=${code}`; return; } // round over: back to the billboard menu with the new code
+      if (backToHub) { toHub(code); return; } // round over: back to the billboard menu with the new code
     }
     if (m.t === 'players') { for (const s of [1, 2]) players[s] = m.players[s]; onPlayers(); }
     if (m.t === 'joined') { sendState(m.slot); }
@@ -412,6 +412,11 @@ function chooseMode(slot, mode) {
   if (game.phase !== 'lobby' || !players[slot]?.online) return;
   if (mode === 'solo') return startSolo(slot);
   if (!game.duo) { game.duo = true; game.duoAt = performance.now(); onPlayers(); }
+}
+// back to the billboard menu: the menu page holds this game in a frame (keeps fullscreen); opened on its own, load it
+function toHub(c) {
+  if (window.parent !== window) { try { ws.onclose = null; ws.close(); } catch (e) {} parent.postMessage({ t: 'hub-back', code: c }, location.origin); return; }
+  location.href = `${BASE}/s/${LINK}?c=${c}`;
 }
 function goHub() { backToHub = true; sendWS({ t: 'kick', slots: [1, 2] }); sendWS({ t: 'rotate' }); }
 function lobbyTimers() {

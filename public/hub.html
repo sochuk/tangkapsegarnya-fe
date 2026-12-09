@@ -48,6 +48,8 @@ body.sky .steps span{background:#ffffffd9;color:var(--ink);border-color:var(--in
 #reward{justify-self:start;max-width:100%;background:var(--lime);color:var(--ink);border:5px solid var(--ink);border-radius:999px;padding:10px 28px;font-size:28px;font-weight:700}
 #net{position:absolute;right:30px;top:20px;font-size:24px;font-weight:600;background:#ffffffcc;color:var(--ink);border-radius:999px;padding:6px 20px}
 #net.bad{background:#d33a2c;color:#fff}
+/* the picked game runs inside this page, so a fullscreen billboard stays fullscreen (leaving the page would end it) */
+#gameFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1000;background:#030b24}
 #gate,#blocked{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:#030b24;cursor:pointer}
 #gate .card,#blocked .card{padding:60px 80px;text-align:center;display:grid;gap:20px;max-width:1300px;font-size:30px;font-weight:600}
 #gate b,#blocked b{font-size:66px}
@@ -179,11 +181,27 @@ body.portrait .steps{flex-direction:column;align-items:center;gap:12px;bottom:60
     if (!HUB || !HUB.games.some((g) => g.game === game)) return;
     clearTimeout(pickTimer); leaving = true;
     send({ t: 'toPlayer', slot: 1, msg: { t: 'go', game } });
-    setTimeout(() => { location.href = `${BASE}/s/${LINK}/${game}?c=${code}&hub=1`; }, 250);
+    setTimeout(() => {
+      // the game takes over this room from inside a frame on top of the menu
+      try { ws.close(); } catch (e) {}
+      frame = document.createElement('iframe'); frame.id = 'gameFrame'; frame.allow = 'autoplay; fullscreen';
+      frame.src = `${BASE}/s/${LINK}/${game}?c=${code}&hub=1`;
+      document.body.appendChild(frame); frame.focus();
+    }, 250);
   }
+  let frame = null;
+  // the game is over: it hands the room (with its new code) back to the menu
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !frame || e.source !== frame.contentWindow) return;
+    const m = e.data || {};
+    if (m.t !== 'hub-back') return;
+    if (typeof m.code === 'string' && /^[A-Z]{4}$/.test(m.code)) { code = m.code; try { sessionStorage.setItem(CODE_KEY, code); } catch (x) {} }
+    frame.remove(); frame = null; leaving = false; players = { 1: null, 2: null }; ui();
+    loadHub().then((r) => { if (r.hub) render(r.hub); }); connect();
+  });
 
   // menu changes in the CMS show up while nobody is playing
-  setInterval(async () => { if (players[1]) return; const r = await loadHub(); if (r.hub && JSON.stringify(r.hub) !== JSON.stringify(HUB)) render(r.hub); if (r.blocked) location.reload(); }, 20000);
+  setInterval(async () => { if (players[1] || frame) return; const r = await loadHub(); if (r.hub && JSON.stringify(r.hub) !== JSON.stringify(HUB)) render(r.hub); if (r.blocked) location.reload(); }, 20000);
 
   loadHub().then((r) => {
     if (r.blocked) {

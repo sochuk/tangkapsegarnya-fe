@@ -144,9 +144,15 @@ body.fresho .reward{background:#d4f53c}
 /* solo: no mode buttons on the menu, a bigger today's top 10; results list the top 10 */
 .mhintS{display:none}
 body.solo .modes, body.solo .mhint{display:none}
-body.solo .mhintS{display:block;font-size:44px;line-height:1.2;margin:40px 0 0;max-width:900px}
-body.solo #board{width:520px}
-body.solo #board li{font-size:24px}
+/* "<name>, pilih di HP…" under the tagline, as a pill (the menu's other parts are placed absolutely too) */
+body.solo .mhintS{display:block;position:absolute;left:96px;top:600px;max-width:860px;margin:0;padding:12px 30px;border-radius:999px;
+  background:rgba(3,11,36,.72);border:3px solid #7ee0ff;color:#fff;font:700 34px/1.25 Fredoka,sans-serif;text-shadow:none}
+/* today's top 10: anchored to the bottom right so all ten rows stay on screen */
+body.solo #board{width:640px;top:auto;bottom:40px;padding:14px 22px}
+body.solo #board h3{font-size:24px;margin-bottom:6px}
+body.solo #board ol{gap:4px 22px;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,auto);grid-auto-flow:column}
+body.solo #board li{font-size:22px}
+body.solo #board li b{width:30px;height:30px;font-size:16px}
 #rsBoard .rsTop{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;text-align:left}
 #rsBoard .rsTop li{display:grid;grid-template-columns:34px 1fr auto;gap:8px;padding:3px 10px;border-radius:10px;font-size:20px}
 #rsBoard .rsTop li.me{background:#ffe14d}
