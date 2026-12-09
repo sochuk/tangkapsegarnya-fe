@@ -14,9 +14,13 @@
   // No CPU, simple start: Pemain 1 picks on the phone "Main sendiri" (the round starts at once) or
   // "Main berdua" (the screen waits for Pemain 2 to scan). Swipe control only. Every score goes to today's top 10.
   const SOLO = true;
+  // CMS "Mode di menu": cpu = main sendiri, twoPlayer = main berdua (none ticked = both offered)
+  const ALONE = !!CF.modes.cpu || !CF.modes.twoPlayer, DUO = !!CF.modes.twoPlayer || !CF.modes.cpu;
   function friendTick() {
     if (!SOLO) return;
     const p1 = S.players[1] && online(1);
+    // only one mode offered: no choice on the phone, straight into it
+    if (p1 && S.scr === 'menu' && ALONE !== DUO) return pick(ALONE ? 'solo' : '2p');
     $('mhintS').textContent = p1 ? `${S.players[1].name}, pilih di HP: main sendiri atau berdua` : 'Scan QR untuk main · sendiri atau berdua';
   }
   if (SOLO) document.body.classList.add('solo');
@@ -144,7 +148,7 @@
   function pushViews() { for (const s of [1, 2]) if (S.players[s]) toPhone(s, viewFor(s)); }
   function viewFor(s) {
     const sc = S.scr, me = s - 1;
-    if (sc === 'menu' && SOLO) return s === 1 ? { t: 'v', v: 'menu', simple: 1, modes: { twoPlayer: 1, cpu: 1, online: 0 } } : { t: 'v', v: 'wait', text: 'Menunggu Pemain 1 memilih mode…' };
+    if (sc === 'menu' && SOLO) return s === 1 ? { t: 'v', v: 'menu', simple: 1, modes: { twoPlayer: DUO ? 1 : 0, cpu: ALONE ? 1 : 0, online: 0 } } : { t: 'v', v: 'wait', text: 'Menunggu Pemain 1 memilih mode…' };
     if (sc === 'menu') return s === 1 ? { t: 'v', v: 'menu', cpu: S.cpu, modes: CF.modes } : { t: 'v', v: 'wait', text: 'Menunggu Pemain 1 memilih mode…' };
     if (sc === 'onl') return { t: 'v', v: 'wait', text: 'Menyiapkan pertandingan online…', back: s === 1 };
     if (sc === 'lobby') {
@@ -171,7 +175,7 @@
     }
     if (d.k === 'sk') { if (S.scr !== 'hud') return; if (S.role === 'guest') { if (s === 1) oSend({ t: 'k' }); return; } if (S.game && need(s)) S.game.useSkill(me); return; }
     if (d.k === 'rd') { S.ctl[s] = { mode: d.d === 'sen' ? 'sen' : 'usap', ready: d.c !== 0 }; chips(); lobby(); pushViews(); if (S.role === 'guest' && s === 1) oSend({ t: 'rd', v: S.ctl[1].ready ? 1 : 0, n: S.names[0] }); maybeStart(); return; }
-    if (d.k === 'm' && s === 1 && S.scr === 'menu') { if (d.d === 'cpu') S.cpu = ['santai', 'sedang', 'jago'][d.e] || 'sedang'; if (d.d === 'host' || d.d === 'mm') return goOnline(d.d); if (d.d === 'jc') return; pick(SOLO && d.d === 'cpu' ? 'solo' : d.d); return; }
+    if (d.k === 'm' && s === 1 && S.scr === 'menu') { if (SOLO && (d.d === 'cpu' ? !ALONE : d.d === '2p' ? !DUO : true)) return; if (d.d === 'cpu') S.cpu = ['santai', 'sedang', 'jago'][d.e] || 'sedang'; if (d.d === 'host' || d.d === 'mm') return goOnline(d.d); if (d.d === 'jc') return; pick(SOLO && d.d === 'cpu' ? 'solo' : d.d); return; }
     if (d.k === 'jc' && s === 1 && S.scr === 'menu') { $('jcode').value = d.d || ''; return goOnline('join'); }
     if (d.k === 'bk' && s === 1) return back();
     if (d.k === 'r' && s === 1 && S.scr === 'res') { if (d.d === 'again') again(); else toMenu(); return; }
