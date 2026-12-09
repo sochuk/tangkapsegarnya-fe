@@ -26,7 +26,7 @@ Aturan "suara wajib" (layar "Sentuh / klik layar untuk mulai") ada di menu; game
 
 - Catch-A-Fruit: gaya **Tunnel Neon** (latar tunnel biru), gambar bawaan leci, persik, jeruk nipis, botol Lime Mint dan Lychee Peach, logo brand, kartu hadiah.
 - Fresho Slash: gaya **Tunnel Neon** 3D (lengkungan neon, dinding LED, botol raksasa) dengan tiga buah saja: leci, persik, dan jeruk nipis. Gambar setiap benda, latar, logo, dan suara (tebas, pecah botol, landak, combo, skill, musik) bisa diunggah dari CMS; gambar buah terbelah dua saat ditebas.
-- **Leaderboard hari ini**: 5 skor tertinggi per game dan per link billboard, direset tiap hari (WIB), tersimpan di `.cms-cache/leaderboard.json`. Bisa dimatikan per tema.
+- **Leaderboard hari ini**: 10 skor tertinggi per game dan per link billboard, direset tiap hari (WIB). Tampil di layar hasil dan di menu pilih game. Setiap skor dikirim ke CMS (`POST /api/scores`, header `X-Score-Key` = `SCORE_KEY`) dan disimpan di PostgreSQL sebagai riwayat; kalau CMS sedang mati, skor ditahan dan dikirim ulang tiap 30 detik. Setelah restart, Top 10 hari ini dibaca lagi dari CMS. `.cms-cache/leaderboard.json` tetap dipakai sebagai cadangan lokal. Bisa dimatikan per tema.
 
 ## Tangkap Segarnya!
 

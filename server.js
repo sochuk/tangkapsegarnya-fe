@@ -164,7 +164,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 // ---- daily leaderboard: top scores per game + billboard link, per day (Asia/Jakarta), shared by every screen of
-// that link and kept on disk (cache volume) so a restart does not wipe the day's ranking ----
+// that link. The CMS keeps the full history (PostgreSQL): every round's scores are sent there, and after a restart
+// the day's top 10 is read back from it. leaderboard.json (cache volume) is the fallback when the CMS is down. ----
 const BOARD_FILE = path.join(CACHE, 'leaderboard.json');
 let boards = {}; try { boards = JSON.parse(fs.readFileSync(BOARD_FILE, 'utf8')); } catch {}
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
@@ -173,7 +174,59 @@ const boardTop = (room) => (boards[boardKey(room)] || []).slice(0, 10).map(({ na
 // the game menu (hub) shows the top 10 of every game on its link
 const hubBoards = (room) => Object.fromEntries(['tangkap', 'tebas'].map((g) => [g, boardTop({ game: g, link: room.link })]));
 let boardSave = null;
+const SCORE_KEY = process.env.SCORE_KEY || '';
+// scores waiting to reach the CMS (kept in memory and retried, so a CMS restart does not lose a round)
+const outbox = [];
+async function flushScores() {
+  while (CMS_URL && outbox.length) {
+    const b = outbox[0];
+    try {
+      const r = await fetch(`${CMS_URL}/api/scores`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Score-Key': SCORE_KEY }, body: JSON.stringify(b), signal: AbortSignal.timeout(5000) });
+      // 401 = a CMS without the scores API yet (during a deploy), 5xx = CMS trouble: keep and retry later.
+      // 403/404/413/422 = this batch will never be accepted (wrong key, deleted link, bad data): drop it.
+      if (r.status === 401 || r.status >= 500) throw new Error('CMS ' + r.status);
+      if (!r.ok) console.warn('skor ditolak CMS:', r.status, await r.text().catch(() => ''));
+      outbox.shift();
+    } catch (e) { return; } // try again later
+  }
+  if (importing && !outbox.length) { importing = false; fs.promises.writeFile(IMPORTED, new Date().toISOString()).catch(() => {}); console.log('riwayat leaderboard lama terkirim ke CMS'); }
+}
+// one time: the days already in leaderboard.json (before the CMS kept history) go to the CMS with their own day
+const IMPORTED = path.join(CACHE, 'leaderboard-sent-to-cms');
+let importing = false;
+if (CMS_URL && !fs.existsSync(IMPORTED) && Object.keys(boards).length) {
+  importing = true;
+  for (const [key, list] of Object.entries(boards)) {
+    const [game, link, day] = key.split('|');
+    outbox.push({ game, link: link === '-' ? '' : link, entries: list.map((e) => ({ name: e.name, score: e.score, day, at: e.at })) });
+  }
+  setTimeout(flushScores, 5000);
+}
+setInterval(flushScores, 30000);
+// once per game + link + day: merge the CMS's top 10 into the board (after a restart, or a second server)
+const boardLoaded = new Set();
+async function loadBoard(game, link) {
+  const key = boardKey({ game, link });
+  if (!CMS_URL || boardLoaded.has(key)) return;
+  boardLoaded.add(key);
+  try {
+    const r = await fetch(`${CMS_URL}/api/scores/top?game=${encodeURIComponent(game)}&link=${encodeURIComponent(link || '')}&day=${key.split('|')[2]}`, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw new Error('CMS ' + r.status);
+    const top = (await r.json()).top || [], list = boards[key] || (boards[key] = []);
+    for (const e of top) if (!list.some((x) => x.name === e.name && x.score === e.score)) list.push({ name: e.name, score: e.score, at: 0 });
+    list.sort((a, b) => b.score - a.score || a.at - b.at); list.length = Math.min(list.length, 10);
+    pushBoards(game, link);
+  } catch (e) { boardLoaded.delete(key); }
+}
+function pushBoards(game, link) {
+  for (const r of rooms.values()) {
+    if (r.game === game && r.link === link) send(r.host, { t: 'board', top: boardTop(r) });
+    if (r.game === 'hub' && r.link === link) send(r.host, { t: 'boards', boards: hubBoards(r) });
+  }
+}
 function addScores(room, entries) {
+  outbox.push({ game: room.game, link: room.link || '', entries: entries.map((e) => ({ name: e.name, score: e.score })) });
+  flushScores();
   const key = boardKey(room), list = boards[key] || (boards[key] = []);
   for (const e of entries) list.push({ name: e.name, score: e.score, at: Date.now() });
   list.sort((a, b) => b.score - a.score || a.at - b.at); list.length = Math.min(list.length, 10);
@@ -182,10 +235,7 @@ function addScores(room, entries) {
   for (const k of Object.keys(boards)) if (!keep.has(k.split('|')[2])) delete boards[k];
   clearTimeout(boardSave); boardSave = setTimeout(() => fs.promises.writeFile(BOARD_FILE, JSON.stringify(boards)).catch(() => {}), 500);
   // every screen of the same game + link gets the new ranking
-  for (const r of rooms.values()) {
-    if (r.game === room.game && r.link === room.link) send(r.host, { t: 'board', top: boardTop(r) });
-    if (r.game === 'hub' && r.link === room.link) send(r.host, { t: 'boards', boards: hubBoards(r) });
-  }
+  pushBoards(room.game, room.link);
 }
 
 // ---- rooms ----
@@ -248,6 +298,7 @@ wss.on('connection', (ws) => {
       ws.role = 'host'; ws.code = code;
       send(ws, { t: 'room', code });
       send(ws, game === 'hub' ? { t: 'boards', boards: hubBoards(room) } : { t: 'board', top: boardTop(room) });
+      for (const g of (game === 'hub' ? ['tangkap', 'tebas'] : [game])) loadBoard(g, room.link);
       pushPlayers(room);
       return;
     }
