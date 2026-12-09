@@ -61,6 +61,13 @@ body.portrait .qcard .filled{width:340px;height:340px}
 .rcard .who{font-size:44px;font-weight:700;line-height:1}
 .rcard .big{font-size:150px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .rcard.win{outline:12px solid #ffe14d;outline-offset:8px}
+/* solo (for now: one player, no bot): no player 2 anywhere; the results screen shows today's top 10 */
+body.solo1 #hud .p2, body.solo2 #hud .p1{display:none}
+body.solo1 #r2, body.solo2 #r2{align-content:start}
+#r2 .sch{font-size:40px;font-weight:700;line-height:1}
+#r2 ol{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:30px}
+#r2 li{display:grid;grid-template-columns:46px 1fr auto;gap:12px;padding:4px 12px;border-radius:12px}
+#r2 li.me{background:#ffe14d}#r2 li b{color:var(--p1)}#r2 li em{font-style:normal;font-weight:700}
 .brk{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;font-size:34px;font-weight:600;font-variant-numeric:tabular-nums}
 .brk img{width:64px;height:64px}
 .brk span:last-child{font-weight:700}
@@ -390,8 +397,12 @@ function botStep(dt) {
   bot.dir = Math.abs(d) < 18 ? 0 : Math.sign(d) * 0.65;
 }
 // the phone of a player waiting alone asked to play against the bot
+// No bot: a player scans, then a friend has FRIEND_WAIT_MS to scan the second QR. Two players → a duel,
+// otherwise the round is solo. Every score goes to today's top 10. The phone can skip the wait ("Mulai sekarang").
+const NOBOT = true, FRIEND_WAIT_MS = 12000;
 function startSolo(slot) {
   if (game.phase !== 'lobby' || !players[slot]?.online || players[3 - slot]) return;
+  if (NOBOT) return startCountdown(false, 0, slot);
   startCountdown(false, 3 - slot);
 }
 // Lobby flow: player 1 scans, then picks on the phone "main berdua" (the QR for player 2 appears) or
@@ -406,6 +417,18 @@ function goHub() { backToHub = true; sendWS({ t: 'kick', slots: [1, 2] }); sendW
 function lobbyTimers() {
   if (game.phase !== 'lobby') return;
   const now = performance.now(), anyone = players[1] || players[2], one = [1, 2].filter((s) => players[s]);
+  if (NOBOT) {
+    if (!anyone) { game.soloAt = 0; if (FROM_HUB && !backToHub && now - (game.emptyAt || (game.emptyAt = now)) > HUB_IDLE_MS) goHub(); return; }
+    game.emptyAt = 0;
+    const s = [1, 2].find((k) => players[k]?.online);
+    if (one.length === 1 && s && game.soloAt) {
+      const left = Math.ceil((game.soloAt - now) / 1000);
+      if (left <= 0) { game.soloAt = 0; return startCountdown(false, 0, s); }
+      const msg = `${nameOf(s)} siap! Teman mau ikut? Scan QR Pemain ${3 - s} · mulai dalam ${left} detik`;
+      if ($('lobbymsg').textContent !== msg) { $('lobbymsg').textContent = msg; sendState(s); }
+    }
+    return;
+  }
   if (!anyone) { game.duo = false; game.joinAt = 0; if (FROM_HUB && !backToHub && now - (game.emptyAt || (game.emptyAt = now)) > HUB_IDLE_MS) goHub(); return; }
   game.emptyAt = 0;
   if (one.length === 1) {
@@ -419,7 +442,7 @@ function reset() { game.duo = false; game.joinAt = 0; game.soloOffered = false; 
 
 // a phone that went offline (closed the tab, lost signal) gives its slot back after a while,
 // so an abandoned slot never locks a public billboard
-const OFFLINE_FREE_MS = 20000, BOTH_GONE_MS = 10000, offlineSince = { 1: 0, 2: 0 };
+const OFFLINE_FREE_MS = 8000, BOTH_GONE_MS = 10000, offlineSince = { 1: 0, 2: 0 };
 function freeAbandonedSlots() {
   if (game.phase !== 'lobby') return;
   for (const s of [1, 2]) if (offlineSince[s] && performance.now() - offlineSince[s] > OFFLINE_FREE_MS) { offlineSince[s] = 0; sendWS({ t: 'kick', slots: [s] }); }
@@ -429,15 +452,23 @@ function onPlayers() {
     const p = players[s];
     offlineSince[s] = p && !p.online ? (offlineSince[s] || performance.now()) : 0;
     $('q' + s).classList.toggle('on', !!p);
-    if (s === 2) $('q2').classList.toggle('locked', !p && !game.duo);
+    if (s === 2) $('q2').classList.toggle('locked', !NOBOT && !p && !game.duo);
     $('st' + s).innerHTML = p ? (p.online ? `<span style="color:var(--ok)">✓ ${esc(p.name)} siap</span>` : `<span style="color:var(--bad)">${esc(p.name)} menyambung ulang…</span>`)
-      : s === 2 && !game.duo ? 'Terbuka kalau Pemain 1 pilih main berdua' : 'Menunggu pemain…';
+      : NOBOT ? (players[3 - s] ? 'Ajak teman scan di sini!' : 'Menunggu pemain…') : s === 2 && !game.duo ? 'Terbuka kalau Pemain 1 pilih main berdua' : 'Menunggu pemain…';
   }
   if (game.phase === 'lobby') {
     // a round needs two players; one alone keeps waiting for the second
     const both = players[1]?.online && players[2]?.online;
     const alone = [1, 2].some(s => players[s]?.online) && !both;
     clearTimeout(game.autoT);
+    if (NOBOT) {
+      // fixed deadline from the first player's join (pushes from the phone must not keep resetting it)
+      if (both) { game.soloAt = 0; $('lobbymsg').textContent = `Main berdua! Mulai dalam ${CFG.autoStartDelay} detik…`; game.autoT = setTimeout(() => startCountdown(false), CFG.autoStartDelay * 1000); }
+      else if (alone) { game.soloAt = game.soloAt || performance.now() + FRIEND_WAIT_MS; lobbyTimers(); }
+      else { game.soloAt = 0; $('lobbymsg').textContent = 'Scan QR untuk mulai main · sendiri atau berdua'; }
+      for (const s of [1, 2]) sendState(s);
+      return;
+    }
     if (both) { $('lobbymsg').textContent = `Bersiap! Mulai dalam ${CFG.autoStartDelay} detik…`; game.autoT = setTimeout(() => startCountdown(false), CFG.autoStartDelay * 1000); }
     else if (alone && !game.duo) $('lobbymsg').textContent = `${nameOf([1, 2].find((s) => players[s]))} memilih di HP: main berdua atau sendiri…`;
     else if (alone) $('lobbymsg').textContent = 'Main berdua! Teman kamu scan QR Pemain 2 untuk ikut main.';
@@ -453,12 +484,12 @@ function setPhase(ph) {
   $('hint').hidden = ph !== 'lobby' || !!LINK; $('fsbtn').hidden = ph !== 'lobby' || !!LINK;
   showNet(); syncMusic(); for (const s of [1, 2]) sendState(s);
 }
-function startCountdown(forced, botSlot = 0) {
+function startCountdown(forced, botSlot = 0, solo = 0) {
   if (game.phase !== 'lobby') return;
-  const ready = botSlot ? players[3 - botSlot]?.online && !players[botSlot] : players[1]?.online && players[2]?.online;
+  const ready = solo ? players[solo]?.online : botSlot ? players[3 - botSlot]?.online && !players[botSlot] : players[1]?.online && players[2]?.online;
   if (!forced && !ready) { onPlayers(); return; } // someone joined / left meanwhile
   clearTimeout(game.autoT);
-  game.forced = forced; game.bot = botSlot; bot.dir = 0; bot.target = null; bot.aim = null;
+  game.forced = forced; game.bot = botSlot; game.solo = solo; game.soloAt = 0; document.body.classList.toggle('solo1', solo === 1); document.body.classList.toggle('solo2', solo === 2); bot.dir = 0; bot.target = null; bot.aim = null;
   P[1] = newPlayer(1); P[2] = newPlayer(2); game.items = []; game.fx = []; game.timeLeft = CFG.roundSeconds; game.spawnT = 0.5; game.t = 0;
   $('n1').textContent = nameOf(1); $('n2').textContent = nameOf(2); $('s1').textContent = 0; $('s2').textContent = 0;
   game.countT = 3.999; game.lastSec = null; setPhase('count');
@@ -466,16 +497,17 @@ function startCountdown(forced, botSlot = 0) {
 function endRound() {
   setPhase('results'); game.resultsT = CFG.resultsSeconds;
   const a = P[1].score, b = P[2].score;
-  $('rtitle').textContent = a === b ? 'Seri!' : `${a > b ? nameOf(1) : nameOf(2)} Menang!`;
-  for (const s of [1, 2]) {
-    const p = P[s], c = p.counts, win = (s === 1 ? a > b : b > a);
-    $('r' + s).classList.toggle('win', win);
+  $('rtitle').textContent = game.solo ? `Skor ${nameOf(game.solo)}: ${P[game.solo].score}` : a === b ? 'Seri!' : `${a > b ? nameOf(1) : nameOf(2)} Menang!`;
+  for (const s of (game.solo ? [game.solo] : [1, 2])) {
+    const p = P[s], c = p.counts, win = !game.solo && (s === 1 ? a > b : b > a);
+    const card = $(game.solo ? 'r1' : 'r' + s); // solo: the player's card left, today's top 10 right
+    card.classList.toggle('win', win);
     const groups = [...new Set(ITEMS.map(i => i.group))];
-    $('r' + s).classList.toggle('many', groups.length > 4);
-    $('r' + s).innerHTML = `<div class="who" style="color:var(--p${s})">${esc(nameOf(s)).toUpperCase()}</div><div class="big">${p.score}</div>
+    card.classList.toggle('many', groups.length > 4);
+    card.innerHTML = `<div class="who" style="color:var(--p${s})">${esc(nameOf(s)).toUpperCase()}</div><div class="big">${p.score}</div>
       ${groups.map(g => row(ITEMS.find(i => i.group === g).img.src, g, c[g]?.n || 0, c[g]?.pts || 0)).join('')}`;
     if (game.bot !== s && !game.forced && p.score > 0) roundScores.push({ name: nameOf(s), score: p.score });
-    if (game.bot !== s) toPlayer(s, { t: 'result', score: p.score, other: s === 1 ? b : a, outcome: a === b ? 'tie' : (win ? 'win' : 'lose') });
+    if (game.bot !== s) toPlayer(s, { t: 'result', score: p.score, other: s === 1 ? b : a, outcome: game.solo ? 'solo' : a === b ? 'tie' : (win ? 'win' : 'lose') });
   }
   SFX.flavor();
   lastRound = roundScores.slice();
@@ -489,6 +521,9 @@ function renderBoard() {
   const mine = (e) => lastRound.some((r) => r.name === e.name && r.score === e.score);
   $('boardcard').hidden = !on;
   $('boardlist').innerHTML = BOARD.length ? BOARD.map((e, i) => `<li class="${mine(e) ? 'me' : ''}"><b>${i + 1}</b><span>${esc(e.name)}</span><em>${e.score}</em></li>`).join('') : '<li class="empty"><span>Belum ada skor hari ini. Jadilah yang pertama!</span></li>';
+  // solo results: the second card is today's top 10 with this round highlighted
+  if (game.solo && game.phase === 'results') $('r2').classList.remove('win', 'many');
+  if (game.solo && game.phase === 'results') $('r2').innerHTML = `<div class="sch">🏆 Top 10 hari ini</div><ol>${BOARD.length ? BOARD.map((e, i) => `<li class="${mine(e) ? 'me' : ''}"><b>${i + 1}</b><span>${esc(e.name)}</span><em>${e.score}</em></li>`).join('') : '<li><span></span><span>Belum ada skor.</span></li>'}</ol>`;
   const rb = $('rboard'); rb.hidden = !on || !BOARD.length;
   const rank = BOARD.findIndex(mine);
   rb.textContent = (rank >= 0 ? `🎉 Masuk peringkat ${rank + 1} hari ini! · ` : '🏆 Hari ini: ') + BOARD.slice(0, 3).map((e, i) => `${i + 1}. ${e.name} ${e.score}`).join(' · ');
@@ -499,7 +534,7 @@ function toLobby() {
   if (FROM_HUB) { goHub(); return; } // back to the billboard menu (new code there)
   sendWS({ t: 'kick', slots: [1, 2] });
   sendWS({ t: 'rotate' }); // fresh code + QR for the next pair; the previous players must scan again
-  game.forced = false; game.bot = 0; game.items = []; game.fx = [];
+  game.forced = false; game.bot = 0; game.solo = 0; game.soloAt = 0; document.body.classList.remove('solo1', 'solo2'); game.items = []; game.fx = [];
   setPhase('lobby'); onPlayers(); refreshConfig();
 }
 function sendState(s) {
@@ -510,7 +545,8 @@ function sendState(s) {
   // canSolo: chose berdua but the friend is late → the phone offers "mulai sendiri saja"
   const alone = game.phase === 'lobby' && !players[3 - s];
   toPlayer(s, { t: 'state', phase: game.phase, score: P[s].score, time: Math.ceil(game.timeLeft), stun: P[s].stun > 0, other: !!players[3 - s]?.online || !!game.bot,
-    choose: alone && !game.duo, duo: !!game.duo, canSolo: alone && !!game.duo && !!game.soloOffered });
+    choose: !NOBOT && alone && !game.duo, duo: NOBOT ? alone : !!game.duo, canSolo: alone && (NOBOT || (!!game.duo && !!game.soloOffered)),
+    wait: NOBOT && alone && game.soloAt ? Math.max(0, Math.ceil((game.soloAt - performance.now()) / 1000)) : 0 });
 }
 
 function pickItem() {
@@ -656,6 +692,8 @@ wakeLock(); document.addEventListener('visibilitychange', () => { if (!document.
 setInterval(refreshConfig, 15000);
 // state heartbeat to phones (keeps timers in sync)
 setInterval(() => { if (game.phase === 'play') for (const s of [1, 2]) sendState(s); }, 1000);
+// lobby timers also on a plain timer: requestAnimationFrame pauses when the kiosk browser is hidden or minimised
+setInterval(() => { freeAbandonedSlots(); lobbyTimers(); }, 1000);
 </script>
 </body>
 </html>

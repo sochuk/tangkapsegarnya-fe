@@ -140,3 +140,13 @@ body.fresho #menu{background:linear-gradient(90deg,rgba(3,11,36,.7),rgba(3,11,36
 body.fresho .reward{background:#d4f53c}
 [hidden]{display:none!important}
 #board li.empty span{white-space:normal}
+
+/* solo: no mode buttons on the menu, a bigger today's top 10; results list the top 10 */
+.mhintS{display:none}
+body.solo .modes, body.solo .mhint{display:none}
+body.solo .mhintS{display:block;font-size:44px;line-height:1.2;margin:40px 0 0;max-width:900px}
+body.solo #board{width:520px}
+body.solo #board li{font-size:24px}
+#rsBoard .rsTop{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;text-align:left}
+#rsBoard .rsTop li{display:grid;grid-template-columns:34px 1fr auto;gap:8px;padding:3px 10px;border-radius:10px;font-size:20px}
+#rsBoard .rsTop li.me{background:#ffe14d}

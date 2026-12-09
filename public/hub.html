@@ -20,18 +20,26 @@ body.sky .card{background:linear-gradient(#fff,#e6f6ff);color:var(--ink);border-
 .head h1{margin:0;font-size:110px;font-weight:700;line-height:1;color:#fff;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;text-shadow:0 12px 0 var(--ink),0 0 50px var(--neon)}
 .head p{margin:16px 0 0;font-size:40px;font-weight:600;text-shadow:0 3px 10px #000c}
 body.sky .head p{color:var(--ink);text-shadow:none}
-.main{position:absolute;left:80px;right:80px;top:300px;bottom:120px;display:grid;grid-template-columns:1fr 560px;gap:60px;align-items:center}
+.main{position:absolute;left:80px;right:80px;top:300px;bottom:120px;display:grid;grid-template-columns:1fr 440px;gap:44px;align-items:center}
 .games{display:grid;gap:28px}
-.game{display:grid;grid-template-columns:200px 1fr;gap:30px;align-items:center;padding:26px 34px}
-.game .ic{width:200px;height:200px;display:grid;place-items:center;position:relative}
-.game .ic img{position:absolute;width:150px;height:150px}
-.game h2{margin:0;font-size:64px;line-height:1}
-.game p{margin:10px 0 0;font-size:28px;font-weight:600;opacity:.9}
+.game{display:grid;grid-template-columns:140px 1fr 470px;gap:22px;align-items:center;padding:18px 26px}
+/* today's top 10 of each game, right on the menu card */
+.gb{background:#ffffffee;color:var(--ink);border-radius:18px;padding:10px 14px}
+.gb h4{margin:0 0 6px;font-size:24px}
+.gb ol{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(5,auto);gap:2px 14px}
+.gb li{display:grid;grid-template-columns:30px 1fr auto;gap:6px;font-size:21px;font-weight:600;white-space:nowrap}
+.gb li span{overflow:hidden;text-overflow:ellipsis}.gb li b{color:#0a7cff}.gb li.top b{color:#e08a00}
+.gb .none{font-size:20px;font-weight:600;opacity:.7}
+body.portrait .game{grid-template-columns:150px 1fr}body.portrait .gb{grid-column:1 / -1}
+.game .ic{width:140px;height:140px;display:grid;place-items:center;position:relative}
+.game .ic img{position:absolute;width:110px;height:110px}
+.game h2{margin:0;font-size:54px;line-height:1;white-space:nowrap}
+.game p{margin:8px 0 0;font-size:23px;font-weight:600;opacity:.9}
 .qr{padding:34px;display:grid;justify-items:center;gap:16px;text-align:center}
 .qr h3{margin:0;font-size:48px;line-height:1.05}
-.qr img{width:400px;height:400px;background:#fff;border-radius:18px;display:block}
+.qr img{width:330px;height:330px;background:#fff;border-radius:18px;display:block}
 .qr .code{font-size:30px;font-weight:600}.qr .code b{font-size:54px;letter-spacing:8px;margin-left:10px}
-.qr .busy{width:400px;height:400px;border-radius:18px;background:#e8fff1;color:#118a4a;display:grid;place-items:center;align-content:center;gap:10px;font-size:40px;font-weight:700;padding:30px}
+.qr .busy{width:330px;height:330px;border-radius:18px;background:#e8fff1;color:#118a4a;display:grid;place-items:center;align-content:center;gap:10px;font-size:40px;font-weight:700;padding:30px}
 .qr .busy big{font-size:110px;line-height:1}
 .steps{position:absolute;left:0;right:0;bottom:36px;display:flex;justify-content:center;gap:24px;font-size:30px;font-weight:600}
 .steps span{background:#0a1f52d9;border:4px solid var(--neon);border-radius:999px;padding:8px 26px}
@@ -55,7 +63,7 @@ body.portrait .steps{flex-direction:column;align-items:center;gap:12px;bottom:60
 <div id="stage">
   <img id="bg" alt="">
   <img id="logo" alt="" hidden>
-  <div class="head"><h1 id="title">Pilih game-mu!</h1><p>Scan QR, pilih game di HP, lalu main berdua atau sendiri</p></div>
+  <div class="head"><h1 id="title">Pilih game-mu!</h1><p>Scan QR, isi nama, pilih game, kejar skor tertinggi!</p></div>
   <div class="main">
     <div class="games"><div id="games" style="display:grid;gap:28px"></div><div id="reward" hidden></div></div>
     <div class="qr card">
@@ -65,7 +73,7 @@ body.portrait .steps{flex-direction:column;align-items:center;gap:12px;bottom:60
       <div class="code">Kode <b id="code">····</b></div>
     </div>
   </div>
-  <div class="steps"><span><b>1</b>Scan QR</span><span><b>2</b>Pilih game di HP</span><span><b>3</b>Main berdua atau sendiri</span></div>
+  <div class="steps"><span><b>1</b>Scan QR</span><span><b>2</b>Pilih game di HP</span><span><b>3</b>Main &amp; masuk Top 10</span></div>
   <div id="net">Menghubungkan…</div>
   <div id="gate" hidden><div class="card"><b>🔊 Sentuh / klik layar untuk mulai</b>Browser butuh satu sentuhan supaya suara game menyala. Setelah itu QR untuk pemain muncul.</div></div>
   <div id="blocked" hidden><div class="card"><b>Game tidak tersedia</b><span id="blockedMsg"></span><span style="opacity:.75;font-size:24px">Halaman ini mengecek ulang setiap menit.</span></div></div>
@@ -115,9 +123,18 @@ body.portrait .steps{flex-direction:column;align-items:center;gap:12px;bottom:60
     $('games').innerHTML = h.games.map((g) => {
       const ic = (fresh ? ICONS : ICONS_SKY)[g.game] || [];
       return `<div class="game card"><div class="ic">${ic.map((k, i) => `<img src="${SPR.url(SPR[k]())}" style="left:${i * 25}px;top:${[30, 0, 40][i]}px" alt="">`).join('')}</div>
-        <div><h2>${esc(g.title || g.name)}</h2><p>${esc(g.tagline || '')}</p></div></div>`;
+        <div><h2>${esc(g.title || g.name)}</h2><p>${esc(g.tagline || '')}</p></div><div class="gb" data-g="${esc(g.game)}"></div></div>`;
     }).join('');
+    renderBoards();
     document.title = 'Pilih game · ' + (g0.title || 'Layar Utama');
+  }
+
+  let BOARDS = {};
+  function renderBoards() {
+    document.querySelectorAll('.gb[data-g]').forEach((el) => {
+      const top = BOARDS[el.dataset.g] || [];
+      el.innerHTML = `<h4>🏆 Top 10 hari ini</h4>` + (top.length ? `<ol>${top.map((e, i) => `<li class="${i < 3 ? 'top' : ''}"><b>${i + 1}</b><span>${esc(e.name)}</span><em>${e.score}</em></li>`).join('')}</ol>` : '<div class="none">Belum ada skor. Jadilah yang pertama!</div>');
+    });
   }
 
   /* ---------- room ---------- */
@@ -140,6 +157,7 @@ body.portrait .steps{flex-direction:column;align-items:center;gap:12px;bottom:60
       }
       if (m.t === 'players') { players = m.players; ui(); }
       if (m.t === 'pick') go(m.game);
+      if (m.t === 'boards') { BOARDS = m.boards || {}; renderBoards(); }
     };
   }
   function net(ok) { $('net').textContent = ok ? 'Server terhubung' : 'Menyambung ulang ke server…'; $('net').classList.toggle('bad', !ok); }

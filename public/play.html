@@ -69,6 +69,10 @@ input{font:600 22px "Fredoka",Arial,sans-serif;padding:12px 14px;border:3px soli
   .status{font-size:20px}
 }
 #done .card{color:var(--ink);padding:24px;display:grid;gap:12px;width:min(440px,100%)}
+
+#bye{position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:24px;background:#0a2a6bf2;color:#fff;text-align:center;font-family:inherit}
+#bye .card{background:#fff;color:#12233a;border-radius:24px;padding:28px 22px;display:grid;gap:10px;width:min(420px,100%)}
+#bye b{font-size:84px;line-height:1}#bye h2{margin:0;font-size:30px}#bye p{margin:0;font-size:18px;font-weight:600}
 </style>
 </head>
 <body>
@@ -104,6 +108,20 @@ input{font:600 22px "Fredoka",Arial,sans-serif;padding:12px 14px;border:3px soli
 <script src="/sprites.js"></script>
 <script src="/defaults.js"></script>
 <script>
+
+// End of the round: show the score, then end this session for good (no reconnect, token forgotten) and try to
+// close the tab. Browsers only let a page close itself when a script opened it, so when that is refused the
+// final card stays and asks the player to close the browser.
+function byeScreen(score, title) {
+  if (document.getElementById('bye')) return;
+  const d = document.createElement('div'); d.id = 'bye';
+  d.innerHTML = `<div class="card"><h2>${title || 'Skor kamu'}</h2><b>${score}</b><p>poin</p><h2>Terima kasih sudah main!</h2><p id="byeNote">Lihat peringkatmu di layar besar.</p></div>`;
+  document.body.appendChild(d);
+}
+function byeClose() {
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  setTimeout(() => { try { window.close(); } catch (e) {} const n = document.getElementById('byeNote'); if (n) n.textContent = 'Sesi selesai. Silakan tutup browser ini. Mau main lagi? Scan ulang QR di layar besar.'; }, 300);
+}
 const defaultBg = SPR.url(SPR.background()).replace('preserveAspectRatio%3D%22none%22', 'preserveAspectRatio%3D%22xMidYMax%20slice%22');
 document.getElementById('bg').src = defaultBg;
 // theme follows the billboard: from the QR (?t=<link>), or from the room after joining with a typed code
@@ -134,10 +152,12 @@ if (q.get('k') && code) { store.set('tsTok_' + code, q.get('k')); if (wantSlot) 
 if (q.get('n')) { $('jname').value = q.get('n'); store.set('tsName', q.get('n')); }
 
 function sendWS(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+let finished = false;
 function connect() {
+  if (finished) return;
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + (window.TS_BASE || '') + '/ws');
   ws.onopen = () => { if (wantJoin) doJoin(); };
-  ws.onclose = () => { if (joined) $('recon').hidden = false; setTimeout(connect, 1000); };
+  ws.onclose = () => { if (finished) return; if (joined) $('recon').hidden = false; setTimeout(connect, 1000); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === 'joined') {
@@ -157,9 +177,12 @@ function connect() {
     if (m.t === 'state') renderState(m);
     if (m.t === 'hit') { try { navigator.vibrate?.([120, 60, 120]); } catch {} }
     if (m.t === 'result') {
-      const txt = m.outcome === 'win' ? 'Kamu menang! 🎉' : m.outcome === 'tie' ? 'Seri!' : 'Belum menang, coba lagi ya!';
+      const txt = m.outcome === 'solo' ? 'Mantap! Lihat peringkatmu di layar besar 🏆' : m.outcome === 'win' ? 'Kamu menang! 🎉' : m.outcome === 'tie' ? 'Seri!' : 'Belum menang, coba lagi ya!';
       $('cstatus').textContent = txt; $('cstatus').classList.remove('stun'); $('cscore').textContent = m.score;
       $('donemsg').textContent = `${txt} Skor kamu ${m.score}, lawan ${m.other}.`;
+      // show the score, then end the session: stop reconnecting, forget the seat, close the tab if allowed
+      byeScreen(m.score, m.outcome === 'win' ? 'Kamu menang! 🎉' : m.outcome === 'tie' ? 'Seri!' : 'Skor kamu');
+      setTimeout(() => { finished = true; joined = false; wantJoin = false; release(); store.set('tsTok_' + code, ''); store.set('tsSlot_' + code, ''); try { ws.onclose = null; ws.close(); } catch (e) {} byeClose(); }, 5000);
     }
     if (m.t === 'kicked') {
       joined = false; wantJoin = false; release(); document.body.classList.remove('inctrl');
@@ -198,10 +221,10 @@ function renderState(m) {
   else if (m.phase === 'wait') st.textContent = 'Ronde sedang berjalan. Tunggu ronde berikutnya!';
   else if (m.phase === 'play') st.textContent = m.stun ? 'Kena bom! Pusing…' : `Sisa waktu ${Math.floor(m.time / 60)}:${String(m.time % 60).padStart(2, '0')}`;
   if (m.phase === 'lobby' && m.choose) st.textContent = 'Mau main berdua atau sendiri?';
-  else if (m.phase === 'lobby' && m.duo && !m.other) st.textContent = 'Ajak teman scan QR Pemain 2 di layar…';
+  else if (m.phase === 'lobby' && m.duo && !m.other) st.textContent = m.wait ? `Ajak teman scan QR di layar · mulai sendiri dalam ${m.wait} detik` : 'Ajak teman scan QR Pemain 2 di layar…';
   const show = m.phase === 'lobby' && (m.choose || m.canSolo);
   $('choose').hidden = !show; $('duo').hidden = !m.choose;
-  $('solo').textContent = m.canSolo ? 'Mulai sendiri saja' : 'Main sendiri';
+  $('solo').textContent = m.wait ? 'Mulai sekarang (sendiri)' : m.canSolo ? 'Mulai sendiri saja' : 'Main sendiri';
   if (!show) { $('duo').disabled = $('solo').disabled = false; }
 }
 // player 1: "main berdua" opens the QR for player 2 on the screen, "main sendiri" starts a round against the bot

@@ -10,7 +10,23 @@
   const EMO = ['😆', '🔥', '❤️', '👏'];
 
   /* ---------- config from the CMS (net.js) ---------- */
-  const CF = TB.cfg, MODES = { '2p': !!CF.modes.twoPlayer, cpu: !!CF.modes.cpu, on: !!CF.modes.online };
+  const CF = TB.cfg, MODES = { '2p': true, cpu: !!CF.modes.cpu, on: !!CF.modes.online, solo: true };
+  // No CPU: a player scans, a friend has FRIEND_WAIT ms to scan too. Two phones → 2 pemain, else solo.
+  // Every score goes to today's top 10.
+  const SOLO = true, FRIEND_WAIT = 12000;
+  function friendTick() {
+    if (!SOLO || S.scr !== 'menu') { S.friendAt = 0; return; }
+    const p1 = S.players[1] && online(1), p2 = S.players[2] && online(2);
+    if (p1 && p2) { S.friendAt = 0; return pick('2p'); }
+    if (!p1) { S.friendAt = 0; $('mhintS').textContent = 'Scan QR untuk main · sendiri atau berdua'; return; }
+    S.friendAt = S.friendAt || Date.now() + FRIEND_WAIT;
+    const left = Math.ceil((S.friendAt - Date.now()) / 1000);
+    if (left <= 0) { S.friendAt = 0; return pick('solo'); }
+    const t = `${S.players[1].name} siap! Teman mau ikut? Scan QR · mulai dalam ${left} detik`;
+    if ($('mhintS').textContent !== t) { $('mhintS').textContent = t; pushViews(); }
+  }
+  setInterval(friendTick, 500);
+  if (SOLO) document.body.classList.add('solo');
   document.querySelector('.logo').innerHTML = esc(CF.texts.title1) + '<span>' + esc(CF.texts.title2) + '</span>';
   document.querySelector('.tag').textContent = CF.texts.tagline;
   document.querySelector('#qr h3').textContent = CF.texts.scanTitle;
@@ -56,6 +72,7 @@
     $('board').hidden = !on || S.scr !== 'menu';
     $('boardList').innerHTML = BOARD.length ? BOARD.map((e, i) => `<li class="${mine(e) ? 'me' : ''}"><b>${i + 1}</b><span>${esc(e.name)}</span><em>${e.score}</em></li>`).join('') : '<li class="empty"><span>Belum ada skor hari ini. Jadilah yang pertama!</span></li>';
     const rank = BOARD.findIndex(mine);
+    if (SOLO) { $('rsBoard').innerHTML = !on ? '' : `<b>🏆 Top 10 hari ini</b><ol class="rsTop">${BOARD.map((e, i) => `<li class="${mine(e) ? 'me' : ''}"><b>${i + 1}</b><span>${esc(e.name)}</span><em>${e.score}</em></li>`).join('') || '<li><span>Belum ada skor.</span></li>'}</ol>`; return; }
     $('rsBoard').textContent = !on || !BOARD.length ? '' : (rank >= 0 ? `🎉 Masuk peringkat ${rank + 1} hari ini! · ` : '🏆 Hari ini: ') + BOARD.slice(0, 3).map((e, i) => `${i + 1}. ${e.name} ${e.score}`).join(' · ');
   }
 
@@ -79,7 +96,7 @@
     oppReady: false, oppName: 'Lawan', snap: null
   };
   function show(id) { for (const s of ['menu', 'lobby', 'onl', 'cal', 'res']) $(s).classList.toggle('on', s === id); $('hud').classList.toggle('on', id === 'hud'); S.scr = id; qrUI(); renderBoard(); soundUI(); }
-  function seatsFull() { if (S.scr === 'menu') return !!S.players[1]; const one = S.scr === 'lobby' && S.mode !== '2p'; return one ? !!S.players[1] : !!(S.players[1] && S.players[2]); }
+  function seatsFull() { if (S.scr === 'menu') return SOLO ? !!(S.players[1] && S.players[2]) : !!S.players[1]; const one = S.scr === 'lobby' && S.mode !== '2p'; return one ? !!S.players[1] : !!(S.players[1] && S.players[2]); }
   function qrUI() { const id = S.scr; $('qr').classList.toggle('on', (id === 'menu' || id === 'lobby' || (id === 'onl' && S.role !== 'guest')) && !seatsFull()); }
 
   /* ---------- phones ---------- */
@@ -104,6 +121,7 @@
     if (m.t === 'players') {
       for (const s of [1, 2]) { S.players[s] = m.players[s]; if (!m.players[s]) S.ctl[s] = null; }
       chips(); pushViews(); lobby(); qrUI();
+      friendTick(); // straight to the round: berdua if a friend scans in time, else sendiri
     }
     if (m.t === 'joined') { S.ctl[m.slot] = null; pushViews(); }
     if (m.t === 'b' && m.d) phone(m.slot, m.d);
@@ -121,6 +139,7 @@
   function pushViews() { for (const s of [1, 2]) if (S.players[s]) toPhone(s, viewFor(s)); }
   function viewFor(s) {
     const sc = S.scr, me = s - 1;
+    if (sc === 'menu' && SOLO) { const left = S.friendAt ? Math.max(0, Math.ceil((S.friendAt - Date.now()) / 1000)) : 0; return { t: 'v', v: 'wait', text: left ? `Ajak teman scan QR di layar besar · mulai sendiri dalam ${left} detik` : 'Bersiap…' }; }
     if (sc === 'menu') return s === 1 ? { t: 'v', v: 'menu', cpu: S.cpu, modes: CF.modes } : { t: 'v', v: 'wait', text: 'Menunggu Pemain 1 memilih mode…' };
     if (sc === 'onl') return { t: 'v', v: 'wait', text: 'Menyiapkan pertandingan online…', back: s === 1 };
     if (sc === 'lobby') {
@@ -129,7 +148,7 @@
     }
     if (sc === 'cal') return S.cal && S.cal.slot === s ? { t: 'v', v: 'cal', step: S.cal.step } : { t: 'v', v: 'wait', text: 'Pemain lain sedang kalibrasi sensor…' };
     if (sc === 'hud') return need(s) ? { t: 'v', v: 'play', ctl: (S.ctl[s] && S.ctl[s].mode) || 'usap', col: COL[me] } : { t: 'v', v: 'wait', text: 'Pertandingan sedang berjalan.' };
-    if (sc === 'res') { const r = S.lastRes || {}; return { t: 'v', v: 'res', win: r.win === me, tie: r.win === -1, score: r.s ? r.s[me] : 0, ctl: false, emo: need(s) }; }
+    if (sc === 'res') { const r = S.lastRes || {}; return { t: 'v', v: 'res', solo: !!r.solo, win: r.win === me, tie: r.win === -1, score: r.s ? r.s[me] : 0, ctl: false, emo: need(s) }; }
     return { t: 'v', v: 'wait', text: '' };
   }
   const need = (s) => S.mode === '2p' ? true : s === 1;
@@ -174,7 +193,7 @@
     const list = S.mode === '2p' ? [1, 2] : [1];
     const rows = list.map((s) => {
       const p = S.players[s], c = S.ctl[s], on = online(s);
-      const name = p ? esc(p.name) : 'Pemain ' + s, st = !p ? 'Scan QR di kanan' : !on ? 'Menyambung ulang…' : c && c.ready ? 'Siap · ' + (c.mode === 'sen' ? 'Sensor' : 'Usap') : 'Pilih Sensor atau Usap, lalu SIAP';
+      const name = p ? esc(p.name) : 'Pemain ' + s, st = !p ? 'Scan QR di kanan' : !on ? 'Menyambung ulang…' : c && c.ready ? 'Siap' : 'Menyiapkan HP…';
       return `<div class="slot ${c && c.ready && on ? 'ok' : ''}"><div class="av" style="background:${COL[s - 1]}">P${s}</div><div><b>${name}</b><span>${st}</span></div><em>${c && c.ready && on ? '✓' : ''}</em></div>`;
     });
     if (S.mode === 'cpu') rows.push(`<div class="slot ok"><div class="av" style="background:${CPUC}">CPU</div><div><b>CPU ${S.cpu[0].toUpperCase() + S.cpu.slice(1)}</b><span>Pedang hijau</span></div><em>✓</em></div>`);
@@ -195,7 +214,7 @@
   /* ---------- game ---------- */
   function start(manual) {
     if (S.scr !== 'lobby' && S.scr !== 'res') return;
-    if (manual && !allReady()) { $('lbNote').textContent = 'Scan QR dan tekan SIAP di HP dulu.'; return; }
+    if (manual && !allReady()) { $('lbNote').textContent = 'Scan QR dengan HP dulu.'; return; }
     if (manual && S.mode === '2p' && !allReady()) { $('lbNote').textContent = 'Mode 2 pemain butuh dua HP yang sudah SIAP.'; return; }
     if (S.role === 'host' && !S.oppReady) { $('lbNote').textContent = 'Tunggu HP di layar lawan siap dulu.'; return; }
     S.game = new TSGame({ cpu: S.mode === 'cpu' ? S.cpu : null });
@@ -205,6 +224,7 @@
   function again() { if (S.role === 'guest') { oSend({ t: 'again' }); return; } if (S.mode) { S.scr = 'lobby'; start(true); } }
   function hudNames() {
     $('nm0').textContent = S.names[0]; $('nm1').textContent = S.mode === 'cpu' ? 'CPU · ' + S.cpu.toUpperCase() : S.names[1];
+    $('pc1').style.display = S.mode === 'solo' ? 'none' : '';
     $('pc1').style.setProperty('--c', S.mode === 'cpu' ? CPUC : COL[1]); $('av1').textContent = S.mode === 'cpu' ? 'CPU' : 'P2';
   }
   let lastCd = null, scT = 0;
@@ -222,7 +242,7 @@
     const cd = st.t < 0 ? String(Math.ceil(-st.t)) : st.t < 0.6 ? 'TEBAS!' : '';
     if (cd !== lastCd) { lastCd = cd; if (/^\d$/.test(cd)) sfx('tick'); const el = $('cd'); el.textContent = cd; el.classList.remove('on'); void el.offsetWidth; if (cd) el.classList.add('on'); el.style.fontSize = cd.length > 1 ? '200px' : '300px'; }
     $('hint').style.display = st.t < 6 ? '' : 'none';
-    $('hint').textContent = st.t < 0 ? 'Angkat HP · siap menebas' : CF.texts.hint;
+    $('hint').textContent = st.t < 0 ? 'Siapkan jari · usap layar HP untuk menebas' : CF.texts.hint;
   }
   function pop(x, y, txt, neg) { const [sx, sy] = toScr(x, y); const d = document.createElement('div'); d.className = 'pop' + (neg ? ' neg' : ''); d.style.left = sx + 'px'; d.style.top = sy + 'px'; d.textContent = txt; $('pops').appendChild(d); setTimeout(() => d.remove(), 950); return d; }
   function call(x, y, html, color) { const [sx, sy] = toScr(x, y); const d = document.createElement('div'); d.className = 'call'; d.style.left = Math.max(380, Math.min(1540, sx)) + 'px'; d.style.top = Math.max(260, Math.min(820, sy)) + 'px'; if (color) d.style.color = color; d.innerHTML = html; $('pops').appendChild(d); setTimeout(() => d.remove(), 1350); }
@@ -246,7 +266,7 @@
     const g = S.game, st = S.role === 'guest' ? null : g;
     const s = st ? [g.p[0].score, g.p[1].score] : S.snapS;
     const stats = st ? g.p.map((p) => ({ f: p.fruits, b: p.bottles, best: p.best, l: p.landak })) : S.snapStats || [{}, {}];
-    S.lastRes = { win, s, stats, cpu: S.mode === 'cpu' };
+    S.lastRes = { win, s, stats, cpu: S.mode === 'cpu', solo: S.mode === 'solo' };
     // leaderboard: human players of this screen (not the CPU, not online play, not mouse tests)
     lastRound = [];
     if (!S.role && st) for (const i of (S.mode === '2p' ? [0, 1] : [0])) if (S.players[i + 1] && s[i] > 0) lastRound.push({ name: S.names[i], score: s[i] });
@@ -258,8 +278,8 @@
     const r = S.lastRes; if (!r) return;
     view.clear(); view.podium(true, r); show('res');
     const n = [S.names[0], S.mode === 'cpu' ? 'CPU ' + S.cpu : S.names[1]];
-    const order = r.win === 1 ? [1, 0] : [0, 1];
-    $('rsTitle').textContent = r.win === -1 ? 'SERI!' : 'HASIL TEBAS';
+    const order = r.solo ? [0] : r.win === 1 ? [1, 0] : [0, 1];
+    $('rsTitle').textContent = r.solo ? 'SKOR KAMU' : r.win === -1 ? 'SERI!' : 'HASIL TEBAS';
     $('rsRows').innerHTML = order.map((i, k) => `<div class="rr ${k === 0 && r.win !== -1 ? 'w' : ''}"><span class="rk">${r.win === -1 ? 1 : k + 1}</span><span class="nm"><b style="color:${i === 1 && r.cpu ? CPUC : COL[i]}">P${i + 1} · ${esc(n[i])}</b><span>Combo terbaik ×${r.stats[i].best || 0} · ${r.stats[i].b || 0} botol · kena landak ${r.stats[i].l || 0}×</span></span><span class="pt">${r.s[i]}</span></div>`).join('');
     const w = order[0], ws = r.stats[w] || {};
     $('rsStats').innerHTML = `<div><b>${ws.f || 0}</b>Buah ${'P' + (w + 1)}</div><div><b>${ws.b || 0}</b>Botol ${'P' + (w + 1)}</div><div><b>×${Math.max(r.stats[0].best || 0, r.stats[1].best || 0)}</b>Combo terbaik</div>`;
@@ -404,7 +424,7 @@
       const ev = g.takeEvents();
       events(ev);
       if (S.role === 'host') { snapT -= dt; if (snapT <= 0 || ev.length) { snapT = 0.05; oSend(g.snap(ev.filter((e) => e.e !== 'end'))); } }
-      const st = { objs: g.objs, p: g.p.map((p, i) => ({ x: p.x, y: p.y, cutting: p.cutting, jumbo: p.jumbo, stun: p.stun, show: g.phase === 'play' && (i === 0 || S.mode !== 'cpu' || true) })), slow: g.slow > 0, rain: g.rain > 0 ? g.rainBy : -1 };
+      const st = { objs: g.objs, p: g.p.map((p, i) => ({ x: p.x, y: p.y, cutting: p.cutting, jumbo: p.jumbo, stun: p.stun, show: g.phase === 'play' && (i === 0 || S.mode !== 'solo') })), slow: g.slow > 0, rain: g.rain > 0 ? g.rainBy : -1 };
       view.update(st, dt);
       hud({ t: g.t, ph: g.phase, p: g.p.map((p) => ({ score: p.score, combo: p.stroke ? p.stroke.n : 0, skill: p.skill, jumbo: p.jumbo, stun: p.stun })), slow: g.slow > 0, slowBy: g.slowBy, rain: g.rain > 0 ? g.rainBy : -1 });
       scT -= dt; if (scT <= 0) { scT = 0.25; for (const s of [1, 2]) if (S.players[s] && need(s)) { const p = g.p[s - 1]; toPhone(s, { t: 'sc', s: p.score, sk: p.skill ? SKN[p.skill] : null, tl: g.timeLeft(), stun: p.stun > 0 ? 1 : 0 }); } }

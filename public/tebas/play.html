@@ -53,6 +53,11 @@ input{width:100%;border:3px solid var(--ink);border-radius:14px;padding:12px;fon
 @keyframes rotp{0%,30%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
 @media (orientation:landscape) and (pointer:coarse){body.joined #rotate{display:grid}}
 @media (orientation:landscape){.big{max-width:none;height:100%;aspect-ratio:auto;border-radius:30px}.play-s{flex-direction:row!important}.play-s .side{width:34%;display:flex;flex-direction:column;gap:10px}}
+[hidden]{display:none!important}
+
+#bye{position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:24px;background:#0a2a6bf2;color:#fff;text-align:center;font-family:inherit}
+#bye .card{background:#fff;color:#12233a;border-radius:24px;padding:28px 22px;display:grid;gap:10px;width:min(420px,100%)}
+#bye b{font-size:84px;line-height:1}#bye h2{margin:0;font-size:30px}#bye p{margin:0;font-size:18px;font-weight:600}
 </style></head>
 <body>
 <div id="rotate"><div><div class="ph"></div><div class="big2">Putar HP ke posisi tegak</div>Pedang dipakai dengan HP berdiri</div></div>
@@ -80,14 +85,14 @@ input{width:100%;border:3px solid var(--ink);border-radius:14px;padding:12px;fon
   <div class="card" style="display:grid;gap:8px;padding:10px"><button class="btn g" data-m="cpu">MAIN SENDIRI<small>Lawan CPU</small></button><div class="lvl" id="lvl"><button data-l="0">Santai</button><button data-l="1" class="on">Sedang</button><button data-l="2">Jago</button></div></div>
   <div class="card" style="display:grid;gap:8px;padding:10px"><div class="row"><button class="btn pk" data-m="host">BUAT ROOM</button><button class="btn pk" data-m="mm">CARI LAWAN</button></div>
     <div class="row"><input id="ocode" maxlength="4" placeholder="KODE" style="text-transform:uppercase;letter-spacing:4px"><button class="btn w" id="ojoin">GABUNG</button></div></div>
-  <button class="btn w" id="calBtn1">Kalibrasi sensor tebas</button>
+  <button class="btn w" id="calBtn1" hidden>Kalibrasi sensor tebas</button>
 </section>
 <!-- lobby -->
 <section class="v" id="vLobby">
   <div class="top"><span class="who" id="who3">P1</span><span class="mini">Siap-siap</span></div>
-  <div class="row"><div class="opt" id="oSen"><b>SENSOR</b><span>Ayun HP seperti pedang</span></div><div class="opt" id="oUsap"><b>USAP</b><span>Geser jari di layar HP</span></div></div>
+  <div class="row" hidden><div class="opt" id="oSen"><b>SENSOR</b><span>Ayun HP seperti pedang</span></div><div class="opt" id="oUsap"><b>USAP</b><span>Geser jari di layar HP</span></div></div>
   <p class="center" id="lbTip"></p>
-  <button class="btn y" id="ready">SIAP</button>
+  <button class="btn y" id="ready" hidden>SIAP</button>
   <button class="btn w" id="calBtn2">Kalibrasi sensor tebas</button>
   <button class="btn w" id="lbBack" style="display:none">KEMBALI</button>
 </section>
@@ -130,7 +135,7 @@ input{width:100%;border:3px solid var(--ink);border-radius:14px;padding:12px;fon
   const Q = new URLSearchParams(location.search);
   const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const COL = ['#0a7cff', '#ff5a1f'];
-  let ws = null, slot = 0, token = null, code = (Q.get('c') || '').toUpperCase(), name = LS.get('tebasName', ''), view = 'join', ctl = LS.get('tebasCtl', 'sen'), ready = false, hasSkill = false, stun = false;
+  let ws = null, slot = 0, token = null, code = (Q.get('c') || '').toUpperCase(), name = LS.get('tebasName', ''), view = 'join', ctl = 'usap', ready = false, hasSkill = false, stun = false;
   // opened by the billboard menu (pick.html): keep the seat it already has (token) and the name, no new scan
   if (Q.get('k') && code) try { sessionStorage.setItem('tebasTok_' + code, Q.get('k')); } catch (e) {}
   if (Q.get('n')) { name = Q.get('n').slice(0, 14); LS.set('tebasName', name); }
@@ -141,7 +146,30 @@ input{width:100%;border:3px solid var(--ink);border-radius:14px;padding:12px;fon
 
   /* ---------- connection ---------- */
   let joinWant = false, retry = 0, joinedOnce = false;
+
+  // End of the round: show the score, then end this session for good (no reconnect, token forgotten) and try to
+  // close the tab. Browsers only let a page close itself when a script opened it, so when that is refused the
+  // final card stays and asks the player to close the browser.
+  function byeScreen(score, title) {
+    if (document.getElementById('bye')) return;
+    const d = document.createElement('div'); d.id = 'bye';
+    d.innerHTML = `<div class="card"><h2>${title || 'Skor kamu'}</h2><b>${score}</b><p>poin</p><h2>Terima kasih sudah main!</h2><p id="byeNote">Lihat peringkatmu di layar besar.</p></div>`;
+    document.body.appendChild(d);
+  }
+  function byeClose() {
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    setTimeout(() => { try { window.close(); } catch (e) {} const n = document.getElementById('byeNote'); if (n) n.textContent = 'Sesi selesai. Silakan tutup browser ini. Mau main lagi? Scan ulang QR di layar besar.'; }, 300);
+  }
+  
+  let byeT = null, finished = false;
+  function endSession(score, title) {
+    if (finished) return; finished = true; joinWant = false; clearTimeout(byeT);
+    try { sessionStorage.removeItem('tebasTok_' + code); } catch (e) {} LS.set('tebasSlot_' + code, '');
+    try { ws.close(); } catch (e) {}
+    byeScreen(score, title); byeClose();
+  }
   function connect() {
+    if (finished) return;
     const me = ws = new SSWebSocket('p2p');
     ws.onopen = () => { if (joinWant) send({ t: 'join', code, name: name || undefined, token, slot: Number(LS.get('tebasSlot_' + code, 0)) || 0 }); };
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } onMsg(m); };
@@ -168,6 +196,7 @@ input{width:100%;border:3px solid var(--ink);border-radius:14px;padding:12px;fon
       $('codeTag').textContent = m.code || code; if (view === 'join') wait('Tersambung!', 'Lihat layar besar.');
     }
     if (m.t === 'error') { if (view === 'join' || !joinedOnce) { $('jmsg').textContent = m.text || 'Gagal tersambung.'; joinWant = m.reason === 'slow'; show('vJoin', 'join'); } else wait('Menyambung ulang…', m.text || ''); }
+    if (m.t === 'kicked' && byeT != null) { endSession($('rScore').textContent, 'Skor kamu'); return; }
     if (m.t === 'kicked') {
       joinWant = false; joinedOnce = false; document.body.classList.remove('joined');
       try { sessionStorage.removeItem('tebasTok_' + code); } catch (e) {} LS.set('tebasSlot_' + code, '');
@@ -189,9 +218,10 @@ input{width:100%;border:3px solid var(--ink);border-radius:14px;padding:12px;fon
       document.querySelector('[data-m="host"]').closest('.card').style.display = md.online ? '' : 'none';
       return show('vMenu', 'menu');
     }
-    if (m.v === 'lobby') { ready = !!m.ready; lobbyUI(); $('lbBack').style.display = m.back ? '' : 'none'; if (!calOn) show('vLobby', 'lobby'); return; }
+    // gyro is switched off for now: every phone plays by swiping and is ready as soon as it is in the lobby
+    if (m.v === 'lobby') { ready = !!m.ready; if (!ready) { ready = true; b({ k: 'rd', d: 'usap', c: 1 }); } lobbyUI(); $('lbBack').style.display = m.back ? '' : 'none'; if (!calOn) show('vLobby', 'lobby'); return; }
     if (m.v === 'play') { ctl = m.ctl === 'sen' ? 'sen' : 'usap'; ready = false; if (ctl === 'sen') { x = y = 0; } show(ctl === 'sen' ? 'vSen' : 'vUsap', 'play'); return; }
-    if (m.v === 'res') { $('rTitle').textContent = m.tie ? 'SERI!' : m.win ? 'MENANG!' : 'KALAH'; $('rScore').textContent = m.score; $('rBtns').style.display = m.ctl ? '' : 'none'; show('vRes', 'res'); return; }
+    if (m.v === 'res') { if (byeT == null) byeT = setTimeout(() => endSession(m.score, m.solo ? 'Skor kamu' : m.tie ? 'Seri!' : m.win ? 'Kamu menang! 🎉' : 'Skor kamu'), 6000); $('rTitle').textContent = m.solo ? 'SKOR KAMU' : m.tie ? 'SERI!' : m.win ? 'MENANG!' : 'KALAH'; $('rScore').textContent = m.score; $('rBtns').style.display = m.ctl ? '' : 'none'; show('vRes', 'res'); return; }
     if (m.v === 'cal') { calOn = true; calShow(); return; }
   }
   $('wBack').onclick = () => b({ k: 'bk' });
@@ -207,7 +237,7 @@ input{width:100%;border:3px solid var(--ink);border-radius:14px;padding:12px;fon
     $('oSen').classList.toggle('on', ctl === 'sen'); $('oUsap').classList.toggle('on', ctl === 'usap');
     $('ready').textContent = ready ? 'SIAP ✓ (tekan untuk batal)' : 'SIAP'; $('ready').classList.toggle('g', ready); $('ready').classList.toggle('y', !ready);
     $('calBtn2').style.display = ctl === 'sen' ? '' : 'none';
-    $('lbTip').textContent = ctl === 'sen' ? (LS.get('tebasCal', '') ? 'Sensor sudah dikalibrasi. Pegang HP, ujung atas menunjuk layar.' : 'Disarankan kalibrasi dulu (30 detik).') : 'Sapukan jari di layar HP untuk menebas.';
+    $('lbTip').textContent = ctl === 'sen' ? (LS.get('tebasCal', '') ? 'Sensor sudah dikalibrasi. Pegang HP, ujung atas menunjuk layar.' : 'Disarankan kalibrasi dulu (30 detik).') : 'Siap! Lihat layar besar. Saat main, sapukan jari di layar HP untuk menebas.';
   }
   $('oSen').onclick = async () => { ctl = 'sen'; LS.set('tebasCtl', ctl); await askMotion(); if (ready) b({ k: 'rd', d: ctl, c: 1 }); lobbyUI(); };
   $('oUsap').onclick = () => { ctl = 'usap'; LS.set('tebasCtl', ctl); if (ready) b({ k: 'rd', d: ctl, c: 1 }); lobbyUI(); };

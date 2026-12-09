@@ -169,7 +169,9 @@ const BOARD_FILE = path.join(CACHE, 'leaderboard.json');
 let boards = {}; try { boards = JSON.parse(fs.readFileSync(BOARD_FILE, 'utf8')); } catch {}
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
 const boardKey = (room) => `${room.game}|${room.link || '-'}|${today()}`;
-const boardTop = (room) => (boards[boardKey(room)] || []).slice(0, 5).map(({ name, score }) => ({ name, score }));
+const boardTop = (room) => (boards[boardKey(room)] || []).slice(0, 10).map(({ name, score }) => ({ name, score }));
+// the game menu (hub) shows the top 10 of every game on its link
+const hubBoards = (room) => Object.fromEntries(['tangkap', 'tebas'].map((g) => [g, boardTop({ game: g, link: room.link })]));
 let boardSave = null;
 function addScores(room, entries) {
   const key = boardKey(room), list = boards[key] || (boards[key] = []);
@@ -180,7 +182,10 @@ function addScores(room, entries) {
   for (const k of Object.keys(boards)) if (!keep.has(k.split('|')[2])) delete boards[k];
   clearTimeout(boardSave); boardSave = setTimeout(() => fs.promises.writeFile(BOARD_FILE, JSON.stringify(boards)).catch(() => {}), 500);
   // every screen of the same game + link gets the new ranking
-  for (const r of rooms.values()) if (r.game === room.game && r.link === room.link) send(r.host, { t: 'board', top: boardTop(r) });
+  for (const r of rooms.values()) {
+    if (r.game === room.game && r.link === room.link) send(r.host, { t: 'board', top: boardTop(r) });
+    if (r.game === 'hub' && r.link === room.link) send(r.host, { t: 'boards', boards: hubBoards(r) });
+  }
 }
 
 // ---- rooms ----
@@ -242,7 +247,7 @@ wss.on('connection', (ws) => {
       }
       ws.role = 'host'; ws.code = code;
       send(ws, { t: 'room', code });
-      send(ws, { t: 'board', top: boardTop(room) });
+      send(ws, game === 'hub' ? { t: 'boards', boards: hubBoards(room) } : { t: 'board', top: boardTop(room) });
       pushPlayers(room);
       return;
     }
@@ -333,13 +338,23 @@ wss.on('connection', (ws) => {
 
 // heartbeat + cleanup of rooms whose host is gone for 30 min
 setInterval(() => {
-  wss.clients.forEach((ws) => { if (!ws.isAlive) return ws.terminate(); ws.isAlive = false; try { ws.ping(); } catch {} });
   const now = Date.now();
+  if (now - (global.lastPing || 0) >= 15000) { global.lastPing = now; wss.clients.forEach((ws) => { if (!ws.isAlive) return ws.terminate(); ws.isAlive = false; try { ws.ping(); } catch {} }); }
   for (const [code, room] of rooms) {
     const hostUp = room.host && room.host.readyState === 1;
     if (hostUp) room.lastSeen = now; else if (now - (room.lastSeen || now) > 30 * 60e3) rooms.delete(code);
     else room.lastSeen = room.lastSeen || now;
+    // a phone that left (closed the browser, lost signal) gives its seat back after 30 s even if the
+    // billboard page is asleep, so the screen never stays stuck on "menyambung ulang…"
+    let freed = false;
+    for (const s of [1, 2]) {
+      const p = room.players[s]; if (!p) continue;
+      if (p.ws && p.ws.readyState === 1) { p.offAt = 0; continue; }
+      p.offAt = p.offAt || now;
+      if (now - p.offAt > 30e3) { room.players[s] = null; freed = true; }
+    }
+    if (freed) pushPlayers(room);
   }
-}, 15000);
+}, 5000);
 
 server.listen(PORT, () => console.log(`Mini-game jalan di http://localhost:${PORT}${BASE}/ (Tangkap Segarnya!) dan ${BASE}/tebas/ (Tebas Segar!)  CMS: ${CMS_URL || 'tidak dipakai'}`));
