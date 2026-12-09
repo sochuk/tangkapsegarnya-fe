@@ -199,28 +199,29 @@
     lime: () => fresh((d) => `${FR.leaf(d, 50, 24, 0.9, -25)}${FR.lime(d, 42, 50, 30)}${FR.limeSlice(d, 70, 74, 21)}`),
     mint: () => fresh((d) => `${FR.leaf(d, 18, 70, 2, -30)}${FR.leaf(d, 30, 88, 1.6, -60)}`),
     // background like the game screens in the proposal: deep-blue LED wall, light network, bokeh, ice, splash, fruit corners
-    tunnel: () => {
-      const d = [], W = 1920, H = 1080;
+    tunnel: (W = 1920, H = 1080) => {
+      const d = [], k = Math.min(W, H) / 1080, X = (f) => Math.round(f * W), Y = (f) => Math.round(f * H);
       const base = FR.grad(d, [[0, '#2f8cff'], [0.45, '#0c3fb0'], [1, '#030f3a']], 'radial', 'cx="50%" cy="38%" r="75%"');
       const glow = FR.grad(d, [[0, '#7fe6ff', 0.55], [1, '#7fe6ff', 0]], 'radial', 'cx="50%" cy="50%" r="50%"');
       const streak = FR.grad(d, [[0, '#ffffff', 0], [0.5, '#e6fbff', 0.9], [1, '#ffffff', 0]], 'linear', 'x1="0" y1="0" x2="1" y2="0"');
       // light network (plexus)
-      const pts = []; for (let i = 0; i < 46; i++) pts.push([(i * 397 + 120) % W, 80 + ((i * 271) % 620)]);
+      const pts = []; for (let i = 0; i < 46; i++) pts.push([(i * 397 + 120) % W, Y(0.07) + ((i * 271) % Y(0.58))]);
       let net = '';
-      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) { const dx = pts[i][0] - pts[j][0], dy = pts[i][1] - pts[j][1]; if (dx * dx + dy * dy < 260 * 260) net += `<line x1="${pts[i][0]}" y1="${pts[i][1]}" x2="${pts[j][0]}" y2="${pts[j][1]}" stroke="#8fe4ff" stroke-width="1.6" opacity=".28"/>`; }
+      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) { const dx = pts[i][0] - pts[j][0], dy = pts[i][1] - pts[j][1]; if (dx * dx + dy * dy < 260 * 260 * k * k * 1.4) net += `<line x1="${pts[i][0]}" y1="${pts[i][1]}" x2="${pts[j][0]}" y2="${pts[j][1]}" stroke="#8fe4ff" stroke-width="1.6" opacity=".28"/>`; }
       net += pts.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${3 + (i % 3) * 2}" fill="#dff8ff" opacity=".8"/>`).join('');
-      let bokeh = ''; for (let i = 0; i < 26; i++) bokeh += `<circle cx="${(i * 733) % W}" cy="${60 + (i * 389) % 760}" r="${10 + (i * 17) % 34}" fill="#bff0ff" opacity="${(0.05 + (i % 4) * 0.035).toFixed(3)}"/>`;
-      const streaks = [[260, 210, -18, 900], [980, 140, -14, 1100], [520, 520, -20, 760], [1400, 430, -16, 700]].map(([x, y, r, l]) => `<rect x="${x - l / 2}" y="${y - 3}" width="${l}" height="6" rx="3" fill="${streak}" transform="rotate(${r} ${x} ${y})" opacity=".55" filter="url(#bl)"/>`).join('');
-      const ices = [[90, 860, 70, -15], [300, 930, 52, 20], [640, 960, 40, 8], [1290, 960, 44, -10], [1640, 930, 56, 15], [1830, 860, 72, -22], [210, 330, 36, 25], [1720, 300, 40, -18]].map(([x, y, s, r]) => FR.ice(d, x, y, s, r)).join('');
-      const left = `${FR.leaf(d, 130, 880, 3.2, -40)}${FR.lychee(d, 120, 960, 86)}${FR.lycheeFlesh(d, 270, 1010, 58)}${FR.leaf(d, 330, 960, 2.2, -10)}`;
-      const right = `${FR.leaf(d, 1700, 860, 3, -150)}${FR.peachHalf(d, 1640, 990, 72)}${FR.limeSlice(d, 1810, 940, 84)}${FR.leaf(d, 1880, 1040, 2.4, -120)}`;
-      const front = FR.splash(d, W, 900, 180) + ices + left + right; // build first: it adds gradients to defs
+      let bokeh = ''; for (let i = 0; i < 26; i++) bokeh += `<circle cx="${(i * 733) % W}" cy="${Y(0.05) + (i * 389) % Y(0.7)}" r="${10 + (i * 17) % 34}" fill="#bff0ff" opacity="${(0.05 + (i % 4) * 0.035).toFixed(3)}"/>`;
+      const streaks = [[0.14, 0.2, -18, 900], [0.51, 0.13, -14, 1100], [0.27, 0.48, -20, 760], [0.73, 0.4, -16, 700]].map(([fx, fy, r, l]) => [X(fx), Y(fy), r, l * k]).map(([x, y, r, l]) => `<rect x="${x - l / 2}" y="${y - 3}" width="${l}" height="6" rx="3" fill="${streak}" transform="rotate(${r} ${x} ${y})" opacity=".55" filter="url(#bl)"/>`).join('');
+      const ices = [[0.05, 0.8, 70, -15], [0.16, 0.86, 52, 20], [0.33, 0.89, 40, 8], [0.67, 0.89, 44, -10], [0.85, 0.86, 56, 15], [0.95, 0.8, 72, -22], [0.11, 0.31, 36, 25], [0.9, 0.28, 40, -18]].map(([fx, fy, s, r]) => FR.ice(d, X(fx), Y(fy), s * k, r)).join('');
+      const B = H - 1080 * k; // fruit corners keep their size and stick to the bottom corners
+      const left = `<g transform="translate(0 ${B}) scale(${k})">${FR.leaf(d, 130, 880, 3.2, -40)}${FR.lychee(d, 120, 960, 86)}${FR.lycheeFlesh(d, 270, 1010, 58)}${FR.leaf(d, 330, 960, 2.2, -10)}</g>`;
+      const right = `<g transform="translate(${W - 1920 * k} ${B}) scale(${k})">${FR.leaf(d, 1700, 860, 3, -150)}${FR.peachHalf(d, 1640, 990, 72)}${FR.limeSlice(d, 1810, 940, 84)}${FR.leaf(d, 1880, 1040, 2.4, -120)}</g>`;
+      const front = FR.splash(d, W, H - 180 * k, 180 * k) + ices + left + right; // build first: it adds gradients to defs
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="none">
       <defs>${d.join('')}<filter id="bl" x="-10%" y="-200%" width="120%" height="500%"><feGaussianBlur stdDeviation="4"/></filter>
       <filter id="nb" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="7"/></filter></defs>
       <rect width="${W}" height="${H}" fill="${base}"/><ellipse cx="${W / 2}" cy="${H * 0.4}" rx="${W * 0.38}" ry="${H * 0.34}" fill="${glow}"/>
       ${bokeh}${net}${streaks}
-      <rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="36" fill="none" stroke="#5fe0ff" stroke-width="10" opacity=".75" filter="url(#nb)"/>
+      <rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="${36 * k}" fill="none" stroke="#5fe0ff" stroke-width="10" opacity=".75" filter="url(#nb)"/>
       <rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="36" fill="none" stroke="#dff8ff" stroke-width="3" opacity=".8"/>
       ${front}</svg>`;
     },

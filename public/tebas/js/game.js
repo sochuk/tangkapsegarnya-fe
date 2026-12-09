@@ -181,10 +181,9 @@
     if (S.role) rows.push(`<div class="slot ${S.oppReady ? 'ok' : ''}"><div class="av" style="background:${COL[1]}">${S.role === 'host' ? 'P2' : 'P1'}</div><div><b>${esc(S.oppName)}</b><span>${S.oppReady ? 'Siap di layar lawan' : 'Menyiapkan HP di layar lawan…'}</span></div><em>${S.oppReady ? '✓' : ''}</em></div>`);
     $('lbSlots').innerHTML = rows.join('');
     $('lbTitle').textContent = S.role ? 'Online · siapkan HP' : S.mode === 'cpu' ? 'Lawan CPU' : '2 Pemain';
-    const mouseOk = !S.players[1] && S.mode !== '2p';
-    $('lbStart').style.display = S.role === 'guest' ? 'none' : '';
-    $('lbStart').textContent = mouseOk ? 'MULAI PAKAI MOUSE' : 'MULAI';
-    $('lbNote').textContent = mouseOk ? 'Belum ada HP? Pedang P1 bisa digerakkan dengan mouse: tahan klik lalu sapukan.' : 'Game mulai sendiri begitu semua HP siap.';
+    // no mouse play on the billboard: the round starts by itself once every phone is ready
+    $('lbStart').style.display = 'none';
+    $('lbNote').textContent = 'Game mulai sendiri begitu semua HP siap.';
   }
   function allReady() {
     const list = S.mode === '2p' ? [1, 2] : [1];
@@ -196,6 +195,7 @@
   /* ---------- game ---------- */
   function start(manual) {
     if (S.scr !== 'lobby' && S.scr !== 'res') return;
+    if (manual && !allReady()) { $('lbNote').textContent = 'Scan QR dan tekan SIAP di HP dulu.'; return; }
     if (manual && S.mode === '2p' && !allReady()) { $('lbNote').textContent = 'Mode 2 pemain butuh dua HP yang sudah SIAP.'; return; }
     if (S.role === 'host' && !S.oppReady) { $('lbNote').textContent = 'Tunggu HP di layar lawan siap dulu.'; return; }
     S.game = new TSGame({ cpu: S.mode === 'cpu' ? S.cpu : null });
@@ -308,7 +308,7 @@
   stage.addEventListener('pointerdown', (e) => { if (e.target.closest('button,input,.mode')) return; mpos(e); S.mouse.down = true; S.mouse.used = true; });
   addEventListener('pointerup', () => { S.mouse.down = false; });
   addEventListener('keydown', (e) => { if (e.key === ' ' && S.game && S.scr === 'hud' && S.role !== 'guest') S.game.useSkill(0); if (e.key === 'Escape') { if (S.scr === 'hud' || S.scr === 'res') toMenu(); else back(); } });
-  const mouseP1 = () => !(S.ctl[1] && S.ctl[1].ready && online(1));
+  const mouseP1 = () => false; // swords are played from phones only
 
   /* ---------- online (two big screens) ---------- */
   const ON = SOnline('tebassegar-on-v1-', {
