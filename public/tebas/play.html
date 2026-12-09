@@ -76,8 +76,8 @@ input{width:100%;border:3px solid var(--ink);border-radius:14px;padding:12px;fon
 <!-- menu (P1) -->
 <section class="v" id="vMenu">
   <div class="top"><span class="who" id="who2">P1</span><span class="mini">Pilih mode</span></div>
-  <button class="btn" data-m="2p">2 PEMAIN<small>Dua HP, satu arena</small></button>
-  <div class="card" style="display:grid;gap:8px;padding:10px"><button class="btn g" data-m="cpu">LAWAN CPU</button><div class="lvl" id="lvl"><button data-l="0">Santai</button><button data-l="1" class="on">Sedang</button><button data-l="2">Jago</button></div></div>
+  <button class="btn" data-m="2p">MAIN BERDUA<small>Teman scan QR di layar besar</small></button>
+  <div class="card" style="display:grid;gap:8px;padding:10px"><button class="btn g" data-m="cpu">MAIN SENDIRI<small>Lawan CPU</small></button><div class="lvl" id="lvl"><button data-l="0">Santai</button><button data-l="1" class="on">Sedang</button><button data-l="2">Jago</button></div></div>
   <div class="card" style="display:grid;gap:8px;padding:10px"><div class="row"><button class="btn pk" data-m="host">BUAT ROOM</button><button class="btn pk" data-m="mm">CARI LAWAN</button></div>
     <div class="row"><input id="ocode" maxlength="4" placeholder="KODE" style="text-transform:uppercase;letter-spacing:4px"><button class="btn w" id="ojoin">GABUNG</button></div></div>
   <button class="btn w" id="calBtn1">Kalibrasi sensor tebas</button>
@@ -131,6 +131,9 @@ input{width:100%;border:3px solid var(--ink);border-radius:14px;padding:12px;fon
   const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const COL = ['#0a7cff', '#ff5a1f'];
   let ws = null, slot = 0, token = null, code = (Q.get('c') || '').toUpperCase(), name = LS.get('tebasName', ''), view = 'join', ctl = LS.get('tebasCtl', 'sen'), ready = false, hasSkill = false, stun = false;
+  // opened by the billboard menu (pick.html): keep the seat it already has (token) and the name, no new scan
+  if (Q.get('k') && code) try { sessionStorage.setItem('tebasTok_' + code, Q.get('k')); } catch (e) {}
+  if (Q.get('n')) { name = Q.get('n').slice(0, 14); LS.set('tebasName', name); }
   try { token = sessionStorage.getItem('tebasTok_' + code); } catch (e) {}
   $('jcode').value = code; $('jname').value = name;
   // texts from the CMS theme of this billboard

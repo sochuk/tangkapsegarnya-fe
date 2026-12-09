@@ -82,6 +82,63 @@
       <path d="M0 82 Q10 78 20 82 T40 82 T60 82 T80 82 T100 82 T120 82 T140 82 T160 82 V90 H0Z" fill="#3aa7e8" stroke="#17324d" stroke-width=".6"/>${bub}</svg>`;
     }
   };
+  // ---- "Fresho" set (AQUA Fruity Fresho proposal): lychee, peach, lime, mint, two flavour bottles, neon tunnel ----
+  const mint = (c, x, y, s = 1, rot = 0) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">
+      <path d="M0 0 Q-14 -6 -18 -20 Q-4 -18 0 0Z" fill="${c.f('#2fbf6a', '#b6ffcf')}" stroke="${P.ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M0 0 Q12 -10 22 -14 Q16 2 0 0Z" fill="${c.f('#22a85a', '#9ff5bf')}" stroke="${P.ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M-2 -3 Q-9 -9 -13 -16 M2 -2 Q10 -7 16 -10" stroke="#1b7a43" stroke-width="1.6" fill="none" opacity=".7"/></g>`;
+  const FBOTTLE = (c, body, light, capC, labelC, l1, l2) => `
+      <rect x="38" y="5" width="24" height="10" rx="3" fill="${c.f(capC, light)}"${c.s}/>
+      <rect x="41" y="14" width="18" height="11" fill="${c.f(body, light)}"${c.s}/>
+      <path d="${BOTTLE}" fill="${c.f(body, light)}"${c.s}/>
+      <rect x="30" y="48" width="40" height="26" fill="${P.label}"${c.s}/>
+      <text x="50" y="59" text-anchor="middle" font-size="8.5" font-weight="900" fill="${labelC}" font-family="Arial,sans-serif">${l1}</text>
+      <text x="50" y="69" text-anchor="middle" font-size="8.5" font-weight="900" fill="${labelC}" font-family="Arial,sans-serif">${l2}</text>
+      ${c.hi(37, 38, 3, 9)}${c.hi(37, 84, 2.5, 5)}`;
+  Object.assign(SPR, {
+    lychee: () => svg('0 0 100 100', 200, 200, c => `
+      <circle cx="50" cy="56" r="33" fill="${c.f('#d81e4d', '#ff9ab0')}"${c.s}/>
+      ${Array.from({ length: 26 }, (_, i) => { const a = i * 2.4, r = 8 + (i * 7) % 22; const x = 50 + Math.cos(a) * r, y = 56 + Math.sin(a) * r * 0.95; return `<path d="M${(x - 3).toFixed(1)} ${(y + 2).toFixed(1)} l3 -5 l3 5z" fill="#b5123c" opacity=".55"/>`; }).join('')}
+      <path d="M50 24 Q49 16 53 12" fill="none" stroke="${P.ink}" stroke-width="3.5" stroke-linecap="round"/>
+      ${mint(c, 54, 20, 0.9, 10)}
+      ${c.hi(37, 42, 8, 5, -35)}`),
+    peach: () => svg('0 0 100 100', 200, 200, c => `
+      <path d="M50 26 C30 20 13 38 17 62 C21 84 41 94 50 90 C59 94 79 84 83 62 C87 38 70 20 50 26Z" fill="${c.f('#ff8a5c', '#ffe0b8')}"${c.s}/>
+      <path d="M50 28 C43 48 45 70 50 88" fill="none" stroke="#e2603a" stroke-width="2.6" opacity=".6"/>
+      <ellipse cx="66" cy="66" rx="14" ry="12" fill="#ff5e7e" opacity=".35"/>
+      <path d="M50 27 Q50 18 54 13" fill="none" stroke="${P.ink}" stroke-width="3.5" stroke-linecap="round"/>
+      ${mint(c, 55, 21, 0.85, 15)}
+      ${c.hi(32, 46, 5, 10, 20)}`),
+    lime: () => svg('0 0 100 100', 200, 200, c => `
+      <ellipse cx="50" cy="56" rx="36" ry="30" transform="rotate(-18 50 56)" fill="${c.f('#4fb82a', '#d6ff8a')}"${c.s}/>
+      <path d="M17 66 q-6 -3 -6 -9 M83 46 q6 3 6 9" stroke="${P.ink}" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+      ${Array.from({ length: 14 }, (_, i) => `<circle cx="${(34 + (i * 13) % 34).toFixed(0)}" cy="${(44 + (i * 7) % 26).toFixed(0)}" r="1.4" fill="#2f8a1a" opacity=".45"/>`).join('')}
+      ${mint(c, 58, 28, 0.85, 20)}
+      ${c.hi(35, 46, 8, 5, -30)}`),
+    mint: () => svg('0 0 100 100', 200, 200, c => `${mint(c, 50, 72, 2.2, 0)}${mint(c, 44, 60, 1.6, -40)}${mint(c, 58, 58, 1.5, 35)}`),
+    bottleLP: () => svg('0 0 100 100', 200, 200, c => FBOTTLE(c, '#ff7aa8', '#ffe3ee', '#ff2f86', '#e0186a', 'LYCHEE', 'PEACH') +
+      `<polygon points="80,8 84,18 95,18 86,25 89,36 80,29 71,36 74,25 65,18 76,18" fill="${P.star}" stroke="${P.ink}" stroke-width="2.5" stroke-linejoin="round"/>`),
+    bottleLM: () => svg('0 0 100 100', 200, 200, c => FBOTTLE(c, '#3fd27f', '#e2fff0', '#12a052', '#0e8a45', 'LIME', 'MINT')),
+    // dark-blue tunnel with neon arches, LED walls and a splash of water + ice at the bottom
+    tunnel: () => {
+      const arches = Array.from({ length: 7 }, (_, i) => {
+        const k = Math.pow(0.72, i), w = 150 * k, h = 82 * k, x = 80 - w / 2, y = 88 - h, r = 14 * k;
+        return `<path d="M${x} 88 V${y + r} Q${x} ${y} ${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V88" fill="none" stroke="#3ad1ff" stroke-width="${(1.6 * k + 0.4).toFixed(2)}" opacity="${(1 - i * 0.1).toFixed(2)}" filter="url(#glow)"/>`;
+      }).join('');
+      const floor = Array.from({ length: 9 }, (_, i) => `<path d="M80 50 L${(i * 20).toFixed(0)} 90" stroke="#2a8cff" stroke-width=".35" opacity=".45"/>`).join('');
+      const panels = (side) => Array.from({ length: 5 }, (_, i) => { const x = side < 0 ? 2 + i * 7 : 158 - (i + 1) * 7; return `<rect x="${x}" y="${20 + i * 3}" width="6" height="${40 - i * 6}" rx="1" fill="#1b5fd6" opacity="${(0.35 - i * 0.05).toFixed(2)}" stroke="#6fd8ff" stroke-width=".3"/>`; }).join('');
+      const ice = [[14, 80, 6, -12], [30, 84, 4.5, 18], [128, 82, 5.5, 10], [146, 79, 6.5, -20], [62, 86, 3.5, 8], [100, 86, 4, -6]]
+        .map(([x, y, s, r]) => `<rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" rx="${s * 0.25}" transform="rotate(${r} ${x} ${y})" fill="#dff6ff" opacity=".75" stroke="#9fe8ff" stroke-width=".3"/>`).join('');
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90" width="1920" height="1080" preserveAspectRatio="none">
+      <defs><linearGradient id="tb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#030b24"/><stop offset=".55" stop-color="#0a2a6b"/><stop offset="1" stop-color="#0d3f9e"/></linearGradient>
+      <radialGradient id="tc" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#5fd0ff" stop-opacity=".55"/><stop offset="1" stop-color="#5fd0ff" stop-opacity="0"/></radialGradient>
+      <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+      <rect width="160" height="90" fill="url(#tb)"/><ellipse cx="80" cy="50" rx="46" ry="26" fill="url(#tc)"/>
+      ${panels(-1)}${panels(1)}${arches}${floor}
+      <path d="M0 80 Q20 74 40 79 T80 77 T120 79 T160 75 V90 H0Z" fill="#1a8fe0" opacity=".85"/>
+      <path d="M0 85 Q12 82 24 85 T48 85 T72 85 T96 85 T120 85 T144 85 T160 84 V90 H0Z" fill="#7fd6ff" opacity=".7"/>${ice}</svg>`;
+    }
+  });
   SPR.url = (s) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
   window.SPR = SPR;
 })();

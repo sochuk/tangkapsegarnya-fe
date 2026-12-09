@@ -8,8 +8,10 @@ window.TS_DEFAULTS = {
     title: 'Tangkap Segarnya!',
     lobbySubtitle: 'Pindai QR dengan HP kamu untuk ikut main',
     thanks: 'Terima kasih sudah main!',
-    botName: 'Bot'
+    botName: 'Bot',
+    rewardText: ''          // e.g. "Menangkan merchandise eksklusif!" (empty = hidden)
   },
+  style: 'sky',             // sky | tunnel (dark-blue neon tunnel, AQUA Fruity Fresho proposal)
   rules: {
     roundSeconds: 60,
     resultsSeconds: 12,
@@ -17,7 +19,8 @@ window.TS_DEFAULTS = {
     stunSeconds: 1.2,
     catcherSpeed: 1150,
     spawnStart: 0.6, spawnEnd: 0.3,
-    fallStart: 380, fallEnd: 640
+    fallStart: 380, fallEnd: 640,
+    leaderboard: 1          // show today's top scores (1/0)
   },
   // type: normal | bonus (glow, falls faster) | bomb (stuns the catcher)
   // group: items with the same group share one row on the results screen
@@ -30,7 +33,7 @@ window.TS_DEFAULTS = {
     { id: 'flavor', name: 'Botol rasa buah', sprite: 'flavor', image: '', type: 'bonus', group: 'Rasa', points: 20, weight: 8, size: 130, color: '#ff3d7f' },
     { id: 'bomb', name: 'Bom', sprite: 'bomb', image: '', type: 'bomb', group: 'Bom', points: -15, weight: 18, size: 120, color: '#2b2f3a' }
   ],
-  assets: { background: '', backgroundPortrait: '', phoneBackground: '', catcher1: '', catcher2: '' },
+  assets: { background: '', backgroundPortrait: '', phoneBackground: '', catcher1: '', catcher2: '', logo: '' },
   sounds: { normal: '', bonus: '', bomb: '', music: '' }
 };
 
@@ -48,6 +51,7 @@ window.TS_mergeConfig = function (remote) {
   };
   const items = Array.isArray(r.items) && r.items.length ? r.items : D.items;
   return {
+    style: ['sky', 'tunnel'].includes(r.style) ? r.style : D.style,
     texts: pick(D.texts, r.texts),
     rules: pick(D.rules, r.rules),
     assets: pick(D.assets, r.assets),
@@ -69,7 +73,7 @@ window.TS_mergeConfig = function (remote) {
 // Returns { conf, blocked } — blocked is set when the CMS says the link is unknown, disabled or expired.
 window.TS_fetchConfig = async function (link) {
   try {
-    const r = await fetch(window.TS_BASE + '/config.json' + (link ? '?link=' + encodeURIComponent(link) : ''), { cache: 'no-store' });
+    const r = await fetch(window.TS_BASE + '/config.json' + (link ? '?link=' + encodeURIComponent(link) + '&game=tangkap' : ''), { cache: 'no-store' });
     if (r.status === 404 || r.status === 410) { const e = await r.json().catch(() => ({})); return { conf: null, blocked: e.error || 'Link tidak aktif.' }; }
     if (r.ok) return { conf: window.TS_mergeConfig(await r.json()) };
   } catch {}

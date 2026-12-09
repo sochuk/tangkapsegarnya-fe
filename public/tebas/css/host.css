@@ -118,3 +118,25 @@ button{font:inherit;cursor:pointer}
 .emo span{display:block;font:italic 800 13px Rubik,sans-serif;color:#fff;border-radius:999px;padding:0 6px;margin-top:-6px}
 @keyframes fl{0%{transform:translateY(0) scale(.5);opacity:0}10%{opacity:1;transform:translateY(-20px) scale(1.1)}100%{transform:translateY(-560px) scale(1);opacity:0}}
 .res .small{font-size:22px;text-align:center;margin:14px 0 0;font-weight:600;opacity:.8}
+
+/* brand logo, reward line, leaderboard (from the CMS) */
+#brandLogo{position:absolute;right:80px;top:26px;max-width:460px;max-height:110px;object-fit:contain;z-index:3}
+.reward{position:absolute;left:96px;bottom:92px;max-width:820px;background:var(--y);border:4px solid var(--ink);border-radius:999px;box-shadow:0 6px 0 var(--ink);padding:10px 26px;font:italic 800 26px Rubik,sans-serif}
+#board{position:absolute;right:80px;top:740px;width:460px;padding:18px 24px}
+#board h3{margin:0 0 8px;font-size:26px}
+#board ol{margin:0;padding:0;list-style:none;display:grid;gap:6px;font:700 22px Fredoka,sans-serif}
+#board li{display:flex;gap:10px;align-items:center}#board li b{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--y);border:3px solid var(--ink);flex:none;font-size:18px}
+#board li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#board li.me{color:#1a9f4b}
+#rsBoard{font:700 22px Fredoka,sans-serif!important;color:var(--ink)!important}
+/* sound is mandatory: the menu (and its QR) stays covered until the browser lets the game play sound */
+#soundGate{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:#0b2a45;cursor:pointer}
+#soundGate .card{padding:60px 80px;text-align:center;display:grid;gap:18px;max-width:1300px}
+#soundGate h2{margin:0;font-size:64px}#soundGate p{margin:0;font:600 28px Fredoka,sans-serif;color:#45566c}
+#soundHint{position:absolute;left:50%;top:110px;transform:translateX(-50%);z-index:30;background:#12233ae6;color:#fff;border-radius:999px;padding:8px 24px;font:600 24px Fredoka,sans-serif}
+/* Fresho style: navy + neon accents, lime-yellow second title line */
+body.fresho .logo span{color:#d4f53c}
+body.fresho .card,body.fresho .mode{border-color:#0a2a6b;box-shadow:0 7px 0 #0a2a6b,0 0 34px #3ad1ff99}
+body.fresho #menu{background:linear-gradient(90deg,rgba(3,11,36,.7),rgba(3,11,36,.15) 60%,rgba(3,11,36,0))}
+body.fresho .reward{background:#d4f53c}
+[hidden]{display:none!important}
+#board li.empty span{white-space:normal}

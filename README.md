@@ -7,7 +7,26 @@ Satu server untuk beberapa game billboard. Layar besar menampilkan permainan, pe
 | Tangkap Segarnya! | `/` | `/play` | 2D, tangkap botol dan buah |
 | Tebas Segar! | `/tebas/` | `/tebas/play.html` | 3D (Three.js), HP jadi pedang (Sensor atau Usap). Lihat [docs/TEBAS.md](docs/TEBAS.md) |
 
-Link billboard `/s/<token>` dari CMS otomatis membuka game sesuai tema link itu.
+Link billboard `/s/<token>` dari CMS otomatis membuka game sesuai tema link itu. Kalau link berisi **beberapa game**, billboard menampilkan **menu pilih game** (`hub.html`).
+
+## Alur billboard dengan menu game
+
+1. Billboard menampilkan menu: daftar game, satu QR "Scan untuk main", pita hadiah, dan langkah 1-2-3.
+2. Pengunjung scan QR, isi nama, lalu memilih game di HP (`pick.html`). Selama dia memilih, QR menu diganti tanda ✓ dan pengunjung lain yang scan diminta menunggu. Tidak memilih dalam 30 detik = tempat dibebaskan dan QR berganti.
+3. Billboard membuka game itu di ruang yang sama (`/s/<token>/<game>?hub=1`), dan HP otomatis pindah ke kontroler game tanpa scan ulang.
+4. Di HP pemain 1 memilih **Main berdua** atau **Main sendiri**:
+   - Catch-A-Fruit: sendiri = langsung lawan Bot. Berdua = QR Pemain 2 baru muncul, ronde mulai begitu Pemain 2 masuk. Kalau teman belum datang setelah 45 detik, HP pemain 1 mendapat tombol "Mulai sendiri saja"; setelah 90 detik kembali ke menu.
+   - Fresho Slash: berdua = QR untuk Pemain 2 di lobi; sendiri = lawan CPU. Pemain memilih Sensor atau Usap lalu SIAP (izin sensor HP butuh satu ketukan). Lobi tidak selesai dalam 90 detik = kembali ke menu.
+   - Tidak memilih dalam 30 detik, atau semua HP pergi selama 15 detik = kembali ke menu.
+5. Setelah layar skor, semua HP dikeluarkan dan billboard kembali ke menu dengan QR baru.
+
+Aturan "suara wajib" (layar "Sentuh / klik layar untuk mulai") ada di menu; game yang dibuka dari menu hanya menampilkan tanda kecil kalau suara mati, supaya alur tidak tertahan. Untuk billboard tanpa penjaga tetap jalankan browser dengan izin autoplay (lihat "Pasang di billboard").
+
+## Tema AQUA Fruity Fresho dan leaderboard
+
+- Catch-A-Fruit: gaya **Tunnel Neon** (latar tunnel biru), gambar bawaan leci, persik, jeruk nipis, daun mint, botol Lime Mint dan Lychee Peach, logo brand, kartu hadiah.
+- Fresho Slash: gaya **Tunnel Neon** 3D (lengkungan neon, dinding LED, botol raksasa) dengan buah leci, persik, jeruk nipis, dan mint. Gambar setiap benda, latar, logo, dan suara (tebas, pecah botol, landak, combo, skill, musik) bisa diunggah dari CMS; gambar buah terbelah dua saat ditebas.
+- **Leaderboard hari ini**: 5 skor tertinggi per game dan per link billboard, direset tiap hari (WIB), tersimpan di `.cms-cache/leaderboard.json`. Bisa dimatikan per tema.
 
 ## Tangkap Segarnya!
 

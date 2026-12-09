@@ -38,12 +38,14 @@ async function fetchAsset(name) {
 // CMS unreachable → last cached copy, so billboards keep running through a CMS outage.
 const LINK_RE = /^[A-Za-z0-9_-]{8,40}$/;
 const GAMES = ['tangkap', 'tebas'];
-async function getConfig(link, game = 'tangkap') {
+async function getConfig(link, game = 'tangkap', linkGame = '') {
   if (!GAMES.includes(game)) game = 'tangkap';
-  const cacheFile = path.join(CACHE, link ? `link-${link}.json` : game === 'tangkap' ? 'config.json' : `config-${game}.json`);
+  if (linkGame && !GAMES.includes(linkGame)) linkGame = '';
+  // link + game = that game's theme on the link; link alone = the link's own theme (and its list of games)
+  const cacheFile = path.join(CACHE, link ? `link-${link}${linkGame ? '-' + linkGame : ''}.json` : game === 'tangkap' ? 'config.json' : `config-${game}.json`);
   if (CMS_URL) {
     try {
-      const r = await fetch(link ? `${CMS_URL}/api/links/${link}/config` : `${CMS_URL}/api/config?game=${game}`, { signal: AbortSignal.timeout(2500) });
+      const r = await fetch(link ? `${CMS_URL}/api/links/${link}/config${linkGame ? '?game=' + linkGame : ''}` : `${CMS_URL}/api/config?game=${game}`, { signal: AbortSignal.timeout(2500) });
       if (r.status === 404 || r.status === 410) {
         fs.promises.unlink(cacheFile).catch(() => {});
         return { status: r.status, text: await r.text(), source: 'cms' };
@@ -60,6 +62,24 @@ async function getConfig(link, game = 'tangkap') {
   }
   try { return { status: 200, text: await fs.promises.readFile(cacheFile, 'utf8'), source: 'cache' }; } catch {}
   return { status: 200, text: '{}', source: 'default' };
+}
+
+async function getHub(link) {
+  const cacheFile = path.join(CACHE, `hub-${link}.json`);
+  if (CMS_URL) {
+    try {
+      const r = await fetch(`${CMS_URL}/api/links/${link}/hub`, { signal: AbortSignal.timeout(2500) });
+      if (r.status === 404 || r.status === 410) { fs.promises.unlink(cacheFile).catch(() => {}); return { status: r.status, text: await r.text() }; }
+      if (r.ok) {
+        const text = JSON.stringify(await r.json()).replaceAll('"/uploads/', `"${BASE}/cms/uploads/`);
+        fs.promises.writeFile(cacheFile, text).catch(() => {});
+        for (const m of text.matchAll(/\/cms\/uploads\/([^"]+)"/g)) if (ASSET_RE.test(m[1])) fetchAsset(m[1]).catch(() => {});
+        return { status: 200, text };
+      }
+    } catch {}
+  }
+  try { return { status: 200, text: await fs.promises.readFile(cacheFile, 'utf8') }; } catch {}
+  return { status: 404, text: '{"error":"Link tidak ditemukan."}' };
 }
 
 // player names are shown on a public screen: replace rude ones with "Pemain N"
@@ -83,8 +103,16 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/config.json') {
     const link = url.searchParams.get('link') || '';
     if (link && !LINK_RE.test(link)) { res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end('{"error":"Link tidak ditemukan."}'); }
-    const { status, text, source } = await getConfig(link, url.searchParams.get('game') || 'tangkap');
+    const game = url.searchParams.get('game') || 'tangkap';
+    const { status, text, source } = await getConfig(link, game, link ? game : '');
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Config-Source': source });
+    return res.end(text);
+  }
+  if (url.pathname === '/hub.json') {
+    const link = url.searchParams.get('link') || '';
+    if (!LINK_RE.test(link)) { res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end('{"error":"Link tidak ditemukan."}'); }
+    const { status, text } = await getHub(link);
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(text);
   }
   if (url.pathname.startsWith('/cms/uploads/')) {
@@ -106,12 +134,18 @@ const server = http.createServer(async (req, res) => {
   if (p === '/tebas') { res.writeHead(301, { Location: BASE + '/tebas/' + url.search }); return res.end(); }
   if (p === '/tebas/') p = '/tebas/index.html';
   // /s/<link>: billboard screen for a CMS share link; the link's theme says which game to open
-  const sm = p.match(/^\/s\/([A-Za-z0-9_-]{8,40})\/?$/);
+  const sm = p.match(/^\/s\/([A-Za-z0-9_-]{8,40})(?:\/(tangkap|tebas))?\/?$/);
   if (sm) {
     p = '/host.html';
-    const { status, text } = await getConfig(sm[1]);
-    if (status === 200) { try { if (JSON.parse(text).game === 'tebas') p = '/tebas/index.html'; } catch {} }
+    if (sm[2]) { if (sm[2] === 'tebas') p = '/tebas/index.html'; }
+    else {
+      const { status, text } = await getConfig(sm[1]);
+      if (status === 200) {
+        try { const c = JSON.parse(text); if ((c.games || []).length > 1) p = '/hub.html'; else if (c.game === 'tebas') p = '/tebas/index.html'; } catch {}
+      }
+    }
   }
+  if (p === '/pick') p = '/pick.html';
   if (p === '/') p = '/host.html';
   if (p === '/play' || p === '/main') p = '/play.html';
   const file = path.normalize(path.join(PUB, p));
@@ -128,6 +162,26 @@ const server = http.createServer(async (req, res) => {
     res.end(data);
   });
 });
+
+// ---- daily leaderboard: top scores per game + billboard link, per day (Asia/Jakarta), shared by every screen of
+// that link and kept on disk (cache volume) so a restart does not wipe the day's ranking ----
+const BOARD_FILE = path.join(CACHE, 'leaderboard.json');
+let boards = {}; try { boards = JSON.parse(fs.readFileSync(BOARD_FILE, 'utf8')); } catch {}
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+const boardKey = (room) => `${room.game}|${room.link || '-'}|${today()}`;
+const boardTop = (room) => (boards[boardKey(room)] || []).slice(0, 5).map(({ name, score }) => ({ name, score }));
+let boardSave = null;
+function addScores(room, entries) {
+  const key = boardKey(room), list = boards[key] || (boards[key] = []);
+  for (const e of entries) list.push({ name: e.name, score: e.score, at: Date.now() });
+  list.sort((a, b) => b.score - a.score || a.at - b.at); list.length = Math.min(list.length, 10);
+  // keep a week of days
+  const keep = new Set(Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date(Date.now() - i * 864e5))));
+  for (const k of Object.keys(boards)) if (!keep.has(k.split('|')[2])) delete boards[k];
+  clearTimeout(boardSave); boardSave = setTimeout(() => fs.promises.writeFile(BOARD_FILE, JSON.stringify(boards)).catch(() => {}), 500);
+  // every screen of the same game + link gets the new ranking
+  for (const r of rooms.values()) if (r.game === room.game && r.link === room.link) send(r.host, { t: 'board', top: boardTop(r) });
+}
 
 // ---- rooms ----
 const rooms = new Map(); // code -> { host, game, link, players: {1:{ws,token,name}|null, 2:...} }
@@ -167,20 +221,22 @@ wss.on('connection', (ws) => {
       const link = typeof m.link === 'string' && LINK_RE.test(m.link) ? m.link : '';
       let code = typeof m.code === 'string' && /^[A-Z]{4}$/.test(m.code) ? m.code : null;
       const hostId = typeof m.hostId === 'string' ? m.hostId.slice(0, 40) : '';
-      const game = GAMES.includes(m.game) ? m.game : 'tangkap';
+      const game = GAMES.includes(m.game) || m.game === 'hub' ? m.game : 'tangkap';
       let room = code && rooms.get(code);
-      if (room && (room.link !== link || room.game !== game)) { room = null; code = null; } // code taken by another billboard
+      if (room && room.link !== link) { room = null; code = null; } // code taken by another billboard
       // the room's screen is still connected and this is a different screen (another tab/device opened the same
       // link): give it a room of its own instead of taking over — otherwise the two screens kick each other forever
       // and the round on the first screen never finishes. Same screen (reload, network blip) = same hostId = takeover.
       if (room && room.host && room.host !== ws && room.host.readyState === 1 && room.hostId !== hostId) { room = null; code = null; }
-      if (room) { if (room.host && room.host !== ws) try { room.host.close(); } catch {} room.host = ws; room.hostId = hostId; }
+      if (room && room.game !== game && room.host && room.host !== ws && room.host.readyState === 1 && room.hostId !== hostId) { room = null; code = null; }
+      if (room) { if (room.host && room.host !== ws) try { room.host.close(); } catch {} room.host = ws; room.hostId = hostId; room.game = game; }
       else {
         if (!code || rooms.has(code)) code = newCode(); // reclaim the billboard's previous code after a restart, so its QR stays the same
         room = { host: ws, hostId, game, link, players: { 1: null, 2: null } }; rooms.set(code, room);
       }
       ws.role = 'host'; ws.code = code;
       send(ws, { t: 'room', code });
+      send(ws, { t: 'board', top: boardTop(room) });
       pushPlayers(room);
       return;
     }
@@ -188,6 +244,12 @@ wss.on('connection', (ws) => {
       const room = rooms.get(ws.code); if (!room) return;
       if (m.t === 'toPlayer') { const p = room.players[m.slot]; if (p) send(p.ws, m.msg); }
       if (m.t === 'toAll') { for (const s of [1, 2]) if (room.players[s]) send(room.players[s].ws, m.msg); }
+      // end of a round: the screen reports the human players' scores (names are re-checked here)
+      if (m.t === 'score' && Array.isArray(m.entries)) {
+        const entries = m.entries.slice(0, 2).map((e, i) => ({ name: cleanName(e && e.name, i + 1), score: Math.round(Number(e && e.score)) }))
+          .filter((e) => Number.isFinite(e.score) && e.score > 0 && e.score <= 100000);
+        if (entries.length) addScores(room, entries);
+      }
       if (m.t === 'kick') { // free slots after a round
         for (const s of (m.slots || [1, 2])) { const p = room.players[s]; if (p) { send(p.ws, { t: 'kicked' }); room.players[s] = null; } }
         pushPlayers(room);
@@ -221,6 +283,7 @@ wss.on('connection', (ws) => {
         } else if ((want === 1 || want === 2) && !room.players[want]) slot = want;
         else if (!room.players[1]) slot = 1; else if (!room.players[2]) slot = 2;
       }
+      if (room.game === 'hub' && slot === 2) return send(ws, { t: 'error', reason: 'busy', text: 'Ada pengunjung yang sedang memilih game. Tunggu sebentar, lalu scan QR di layar lagi.' });
       if (!slot) return send(ws, { t: 'error', reason: 'full', text: 'Billboard ini sedang dipakai 2 pemain. Coba lagi setelah ronde selesai (sekitar 1 menit).' });
       const prev = room.players[slot];
       if (prev && prev.ws && prev.ws !== ws) try { prev.ws.close(); } catch {}
@@ -239,6 +302,9 @@ wss.on('connection', (ws) => {
       if (m.t === 'in') send(room.host, { t: 'in', slot: ws.slot, dir: Math.max(-1, Math.min(1, Number(m.dir) || 0)) });
       if (m.t === 'ready') send(room.host, { t: 'ready', slot: ws.slot });
       if (m.t === 'solo') send(room.host, { t: 'solo', slot: ws.slot });
+      // billboard menu: player 1 picks a game; in a game player 1 picks "berdua" (duo) or "sendiri" (solo)
+      if (m.t === 'pick' && GAMES.includes(m.game)) send(room.host, { t: 'pick', slot: ws.slot, game: m.game });
+      if (m.t === 'mode' && (m.mode === 'duo' || m.mode === 'solo')) send(room.host, { t: 'mode', slot: ws.slot, mode: m.mode });
       if (m.t === 'b' && m.d && typeof m.d === 'object') {
         const num = (v) => Math.max(-2, Math.min(2, Number(v) || 0));
         const d = { k: String(m.d.k || '').slice(0, 8) };

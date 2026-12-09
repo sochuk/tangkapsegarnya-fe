@@ -31,6 +31,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 /* a taken slot hides its QR so nobody else can scan it */
 .qcard .filled{display:none;width:300px;height:300px;border-radius:16px;background:#e8fff1;place-items:center;font-size:170px;font-weight:700;color:var(--ok);line-height:1}
 .qcard.on img{display:none}.qcard.on .filled{display:grid}
+.qcard.locked img{opacity:.08;filter:blur(6px)}
 body.portrait .qcard .filled{width:340px;height:340px}
 .codebox{font-size:34px;font-weight:600;text-align:center;background:#ffffffd9;border-radius:999px;padding:10px 34px}
 .codebox b{font-size:56px;letter-spacing:10px;background:#fff;border:6px solid var(--ink);border-radius:20px;padding:0 20px;margin:0 8px;display:inline-block;vertical-align:middle}
@@ -65,6 +66,35 @@ body.portrait .qcard .filled{width:340px;height:340px}
 .brk span:last-child{font-weight:700}
 .rcard.many .big{font-size:110px}.rcard.many .brk{font-size:26px;grid-template-columns:48px 1fr auto}.rcard.many .brk img{width:48px;height:48px}
 #blocked{display:grid;place-items:center;background:#0b2a45;z-index:20}
+/* brand logo, reward + leaderboard cards (lobby), leaderboard line (results) */
+#logo{position:absolute;left:40px;top:28px;max-width:360px;max-height:150px;object-fit:contain;z-index:2}
+.sidecard{position:absolute;top:330px;right:40px;width:380px;padding:22px 26px;font-size:28px;font-weight:600;line-height:1.25}
+.sidecard.left{right:auto;left:40px}
+.sidecard .sch{font-size:30px;font-weight:700;margin-bottom:10px}
+.sidecard ol{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-variant-numeric:tabular-nums}
+.sidecard li{display:flex;gap:12px;align-items:center}
+.sidecard li b{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#ffe14d;border:4px solid var(--ink);font-size:24px;flex:none}
+.sidecard li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sidecard li em{font-style:normal;font-weight:700}
+.sidecard li.me{color:var(--ok)}
+.boardline{background:#ffffffd9;border-radius:999px;padding:8px 30px;font-size:32px}
+body.portrait .sidecard{position:static;width:auto;max-width:1000px;font-size:30px}
+body.portrait #logo{max-width:300px;max-height:120px}
+/* "tunnel" style: dark-blue neon look of the AQUA Fruity Fresho proposal */
+body.tunnel{background:#030b24}
+body.tunnel .card{background:linear-gradient(#123c8ef0,#0a1f52f0);border-color:#3ad1ff;color:#fff;box-shadow:0 0 0 4px #0a1f52,0 0 36px #3ad1ff99,inset 0 0 24px #3ad1ff33}
+body.tunnel .qcard .st,body.tunnel .rcard .brk{color:#e8f6ff}
+body.tunnel .qcard img,body.tunnel .qcard .filled{box-shadow:0 0 0 6px #fff}
+body.tunnel .sub{color:#fff;text-shadow:0 3px 10px #000c}
+body.tunnel .codebox,body.tunnel #lobbymsg,body.tunnel .boardline{background:#0a1f52d9!important;color:#fff;border:4px solid #3ad1ff;box-shadow:0 0 24px #3ad1ff88}
+body.tunnel .title{text-shadow:0 12px 0 var(--ink),0 0 50px #3ad1ff}
+body.tunnel .pill{background:linear-gradient(#123c8e,#0a1f52);color:#fff;border-color:#3ad1ff;box-shadow:inset 0 6px 0 #ffffff22,0 0 28px #3ad1ff99}
+body.tunnel #hud .p1 strong{color:#8fd0ff}body.tunnel #hud .p2 strong{color:#ffb38a}body.tunnel #hud .time.low{color:#ff8a7a}
+body.tunnel .sidecard .sch{color:#d4f53c}
+body.tunnel .sidecard li.me{color:#7dffb0}
+body.tunnel #net{background:#0a1f52cc;color:#fff}
+body.tunnel .codebox b{color:var(--ink)}
+.sidecard li.empty span{white-space:normal;opacity:.85}
 
 /* portrait screens (1080×1920 stage) */
 body.portrait #lobby{gap:40px;padding:0 40px 120px}
@@ -99,6 +129,9 @@ body.portrait #blocked .card{max-width:960px;padding:50px}
   <canvas id="cv" width="1920" height="1080"></canvas>
 
   <div id="lobby" class="layer">
+    <img id="logo" alt="" hidden>
+    <div class="sidecard card left" id="rewardcard" hidden><div class="sch">🎁 Hadiah</div><div id="rewardtxt"></div></div>
+    <div class="sidecard card" id="boardcard" hidden><div class="sch">🏆 Leaderboard hari ini</div><ol id="boardlist"></ol></div>
     <div class="title" id="ttitle">Tangkap Segarnya!</div>
     <div class="sub" id="lobbysub">Pindai QR dengan HP kamu untuk ikut main</div>
     <div class="qcards">
@@ -122,6 +155,7 @@ body.portrait #blocked .card{max-width:960px;padding:50px}
       <div class="rcard card" id="r1"></div>
       <div class="rcard card" id="r2"></div>
     </div>
+    <div class="sub boardline" id="rboard" hidden></div>
     <div class="sub" id="rnext">Kembali ke lobi dalam 12 detik</div>
   </div>
 
@@ -147,7 +181,9 @@ let W = 1920, H = 1080, PORTRAIT = false, FALL_K = 1, MOVE_K = 1, booted = false
 const fmtPts = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 // billboard share link (/s/<token>) from the CMS; empty = default theme (operator / testing)
 const BASE = window.TS_BASE || '';
-const LINK = (location.pathname.slice(BASE.length).match(/^\/s\/([A-Za-z0-9_-]{8,40})\/?$/) || [])[1] || '';
+const LINK = (location.pathname.slice(BASE.length).match(/^\/s\/([A-Za-z0-9_-]{8,40})(?:\/tangkap)?\/?$/) || [])[1] || '';
+// opened from the billboard menu (/s/<link>/tangkap?hub=1&c=CODE): same room, and back to the menu after the round
+const QS = new URLSearchParams(location.search), FROM_HUB = QS.get('hub') === '1' && !!LINK;
 
 // ===================== stage scaling =====================
 const stage = document.getElementById('stage');
@@ -184,14 +220,14 @@ async function loadAsset(url, fallbackSvg) {
   if (url) { const i = await loadSrc(url); if (i) return i; }
   return fallbackSvg ? loadSrc(SPR.url(fallbackSvg)) : null;
 }
-const BUILTIN = ['water', 'flavor', 'orange', 'straw', 'apple', 'grape', 'bomb'];
+const BUILTIN = ['water', 'flavor', 'orange', 'straw', 'apple', 'grape', 'bomb', 'lychee', 'peach', 'lime', 'mint', 'bottleLP', 'bottleLM'];
 function builtinSprite(it) { if (!BUILTIN.includes(it.sprite)) return null; return it.sprite === 'bomb' ? SPR.bomb(String(it.points).replace('-', '−')) : SPR[it.sprite](); }
 function loadSound(url) { if (!url) return null; const a = new Audio(url); a.preload = 'auto'; return a; }
 let SND = {}, music = null;
 async function applyConfig(conf) {
   const [items, c1, c2, bg, bgP] = await Promise.all([
     Promise.all(conf.items.map(async it => ({ ...it, img: await loadAsset(it.image, builtinSprite(it)) }))),
-    loadAsset(conf.assets.catcher1, SPR.catcher(1)), loadAsset(conf.assets.catcher2, SPR.catcher(2)), loadAsset(conf.assets.background, SPR.background()),
+    loadAsset(conf.assets.catcher1, SPR.catcher(1)), loadAsset(conf.assets.catcher2, SPR.catcher(2)), loadAsset(conf.assets.background, conf.style === 'tunnel' ? SPR.tunnel() : SPR.background()),
     loadAsset(conf.assets.backgroundPortrait, null)
   ]);
   const usable = items.filter(i => i.img);
@@ -199,6 +235,10 @@ async function applyConfig(conf) {
   CONF = conf; ITEMS = usable; IMG.c1 = c1; IMG.c2 = c2; IMG.bg = bg; IMG.bgP = bgP;
   Object.assign(CFG, conf.rules); if (ROUND_OVERRIDE) CFG.roundSeconds = ROUND_OVERRIDE;
   $('ttitle').textContent = conf.texts.title; $('lobbysub').textContent = conf.texts.lobbySubtitle;
+  document.body.classList.toggle('tunnel', conf.style === 'tunnel');
+  $('logo').hidden = !conf.assets.logo; if (conf.assets.logo) $('logo').src = conf.assets.logo;
+  $('rewardcard').hidden = !conf.texts.rewardText; $('rewardtxt').textContent = conf.texts.rewardText;
+  renderBoard();
   document.title = conf.texts.title + ' · Layar Utama';
   if (music) music.pause();
   SND = { normal: loadSound(conf.sounds.normal), bonus: loadSound(conf.sounds.bonus), bomb: loadSound(conf.sounds.bomb) };
@@ -239,7 +279,7 @@ function audio() { try { if (!AC) AC = new (window.AudioContext || window.webkit
 // "tap to start" screen, so no round ever runs silent. Mid-round we never interrupt; only a small hint shows.
 function soundHint() {
   const off = (!AC || AC.state !== 'running') && $('blocked').hidden;
-  const gate = off && game.phase === 'lobby';
+  const gate = off && game.phase === 'lobby' && !FROM_HUB; // from the menu page the screen was already tapped
   $('soundgate').hidden = !gate; $('soundhint').hidden = !off || gate;
 }
 function unlockSound() {
@@ -269,8 +309,8 @@ addEventListener('pointerdown', unlockSound);
 const CODE_KEY = 'tsCode_' + (LINK || 'default');
 // identifies this browser tab across reloads/reconnects (sessionStorage is per tab), so the server can tell
 // "same screen coming back" from "another screen opened the same link"
-const HOST_ID = (() => { try { let id = sessionStorage.getItem('tsHostId'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('tsHostId', id); } return id; } catch { return Math.random().toString(36).slice(2); } })();
-let ws = null, code = (() => { try { return localStorage.getItem(CODE_KEY); } catch { return null; } })(), netOK = false;
+const HOST_ID = (() => { try { let id = sessionStorage.getItem('mgHostId'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('mgHostId', id); } return id; } catch { return Math.random().toString(36).slice(2); } })();
+let ws = null, code = QS.get('c') || (() => { try { return localStorage.getItem(CODE_KEY); } catch { return null; } })(), netOK = false, backToHub = false;
 const players = { 1: null, 2: null };
 function sendWS(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function toPlayer(slot, msg) { sendWS({ t: 'toPlayer', slot, msg }); }
@@ -280,11 +320,16 @@ function connect() {
   ws.onclose = () => { netOK = false; showNet(); setTimeout(connect, 1000); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.t === 'room') { netOK = true; showNet(); if (m.code !== code) { code = m.code; try { localStorage.setItem(CODE_KEY, code); } catch {} } renderLobbyCodes(); }
+    if (m.t === 'board') { BOARD = Array.isArray(m.top) ? m.top : []; renderBoard(); }
+    if (m.t === 'room') {
+      netOK = true; showNet(); if (m.code !== code) { code = m.code; try { localStorage.setItem(CODE_KEY, code); } catch {} } renderLobbyCodes();
+      if (backToHub) { location.href = `${BASE}/s/${LINK}?c=${code}`; return; } // round over: back to the billboard menu with the new code
+    }
     if (m.t === 'players') { for (const s of [1, 2]) players[s] = m.players[s]; onPlayers(); }
     if (m.t === 'joined') { sendState(m.slot); }
     if (m.t === 'in') { input[m.slot].remote = m.dir; }
     if (m.t === 'solo') startSolo(m.slot);
+    if (m.t === 'mode') chooseMode(m.slot, m.mode);
   };
 }
 function showNet() { const n = $('net'); n.textContent = netOK ? 'Server terhubung' : 'Menyambung ulang ke server…'; n.classList.toggle('bad', !netOK); n.hidden = netOK && game.phase !== 'lobby'; }
@@ -349,6 +394,28 @@ function startSolo(slot) {
   if (game.phase !== 'lobby' || !players[slot]?.online || players[3 - slot]) return;
   startCountdown(false, 3 - slot);
 }
+// Lobby flow: player 1 scans, then picks on the phone "main berdua" (the QR for player 2 appears) or
+// "main sendiri" (round against the bot starts at once). Time limits keep a public screen from getting stuck.
+const CHOOSE_MS = 30000, SOLO_OFFER_MS = 45000, DUO_GIVEUP_MS = 90000, HUB_IDLE_MS = 15000;
+function chooseMode(slot, mode) {
+  if (game.phase !== 'lobby' || !players[slot]?.online) return;
+  if (mode === 'solo') return startSolo(slot);
+  if (!game.duo) { game.duo = true; game.duoAt = performance.now(); onPlayers(); }
+}
+function goHub() { backToHub = true; sendWS({ t: 'kick', slots: [1, 2] }); sendWS({ t: 'rotate' }); }
+function lobbyTimers() {
+  if (game.phase !== 'lobby') return;
+  const now = performance.now(), anyone = players[1] || players[2], one = [1, 2].filter((s) => players[s]);
+  if (!anyone) { game.duo = false; game.joinAt = 0; if (FROM_HUB && !backToHub && now - (game.emptyAt || (game.emptyAt = now)) > HUB_IDLE_MS) goHub(); return; }
+  game.emptyAt = 0;
+  if (one.length === 1) {
+    game.joinAt = game.joinAt || now;
+    if (!game.duo && now - game.joinAt > CHOOSE_MS) { reset('choose'); return; }                 // never chose berdua/sendiri
+    if (game.duo && now - game.duoAt > DUO_GIVEUP_MS) { reset('duo'); return; }                  // friend never came
+    if (game.duo && now - game.duoAt > SOLO_OFFER_MS && !game.soloOffered) { game.soloOffered = true; for (const s of [1, 2]) sendState(s); }
+  }
+}
+function reset() { game.duo = false; game.joinAt = 0; game.soloOffered = false; if (FROM_HUB) goHub(); else { sendWS({ t: 'kick', slots: [1, 2] }); sendWS({ t: 'rotate' }); } }
 
 // a phone that went offline (closed the tab, lost signal) gives its slot back after a while,
 // so an abandoned slot never locks a public billboard
@@ -362,7 +429,9 @@ function onPlayers() {
     const p = players[s];
     offlineSince[s] = p && !p.online ? (offlineSince[s] || performance.now()) : 0;
     $('q' + s).classList.toggle('on', !!p);
-    $('st' + s).innerHTML = p ? (p.online ? `<span style="color:var(--ok)">✓ ${esc(p.name)} siap</span>` : `<span style="color:var(--bad)">${esc(p.name)} menyambung ulang…</span>`) : 'Menunggu pemain…';
+    if (s === 2) $('q2').classList.toggle('locked', !p && !game.duo);
+    $('st' + s).innerHTML = p ? (p.online ? `<span style="color:var(--ok)">✓ ${esc(p.name)} siap</span>` : `<span style="color:var(--bad)">${esc(p.name)} menyambung ulang…</span>`)
+      : s === 2 && !game.duo ? 'Terbuka kalau Pemain 1 pilih main berdua' : 'Menunggu pemain…';
   }
   if (game.phase === 'lobby') {
     // a round needs two players; one alone keeps waiting for the second
@@ -370,8 +439,9 @@ function onPlayers() {
     const alone = [1, 2].some(s => players[s]?.online) && !both;
     clearTimeout(game.autoT);
     if (both) { $('lobbymsg').textContent = `Bersiap! Mulai dalam ${CFG.autoStartDelay} detik…`; game.autoT = setTimeout(() => startCountdown(false), CFG.autoStartDelay * 1000); }
-    else if (alone) $('lobbymsg').textContent = 'Menunggu 1 pemain lagi. Ajak teman scan QR satunya, atau pilih "Main sendiri" di HP.';
-    else $('lobbymsg').textContent = `Ronde ${CFG.roundSeconds} detik dimulai otomatis saat kedua pemain siap`;
+    else if (alone && !game.duo) $('lobbymsg').textContent = `${nameOf([1, 2].find((s) => players[s]))} memilih di HP: main berdua atau sendiri…`;
+    else if (alone) $('lobbymsg').textContent = 'Main berdua! Teman kamu scan QR Pemain 2 untuk ikut main.';
+    else $('lobbymsg').textContent = 'Scan QR Pemain 1 untuk mulai main';
   }
   for (const s of [1, 2]) sendState(s);
 }
@@ -404,12 +474,29 @@ function endRound() {
     $('r' + s).classList.toggle('many', groups.length > 4);
     $('r' + s).innerHTML = `<div class="who" style="color:var(--p${s})">${esc(nameOf(s)).toUpperCase()}</div><div class="big">${p.score}</div>
       ${groups.map(g => row(ITEMS.find(i => i.group === g).img.src, g, c[g]?.n || 0, c[g]?.pts || 0)).join('')}`;
+    if (game.bot !== s && !game.forced && p.score > 0) roundScores.push({ name: nameOf(s), score: p.score });
     if (game.bot !== s) toPlayer(s, { t: 'result', score: p.score, other: s === 1 ? b : a, outcome: a === b ? 'tie' : (win ? 'win' : 'lose') });
   }
   SFX.flavor();
+  lastRound = roundScores.slice();
+  if (CFG.leaderboard && roundScores.length) sendWS({ t: 'score', entries: roundScores }); else renderBoard();
+  roundScores = [];
+}
+// ---- today's leaderboard (kept by the server per game + billboard link) ----
+let BOARD = [], roundScores = [], lastRound = [];
+function renderBoard() {
+  const on = !!CFG.leaderboard;
+  const mine = (e) => lastRound.some((r) => r.name === e.name && r.score === e.score);
+  $('boardcard').hidden = !on;
+  $('boardlist').innerHTML = BOARD.length ? BOARD.map((e, i) => `<li class="${mine(e) ? 'me' : ''}"><b>${i + 1}</b><span>${esc(e.name)}</span><em>${e.score}</em></li>`).join('') : '<li class="empty"><span>Belum ada skor hari ini. Jadilah yang pertama!</span></li>';
+  const rb = $('rboard'); rb.hidden = !on || !BOARD.length;
+  const rank = BOARD.findIndex(mine);
+  rb.textContent = (rank >= 0 ? `🎉 Masuk peringkat ${rank + 1} hari ini! · ` : '🏆 Hari ini: ') + BOARD.slice(0, 3).map((e, i) => `${i + 1}. ${e.name} ${e.score}`).join(' · ');
 }
 function row(src, group, n, pts) { return `<div class="brk"><img src="${esc(src)}" alt="${esc(group)}" title="${esc(group)}"><span>× ${n}</span><span>${fmtPts(pts)}</span></div>`; }
 function toLobby() {
+  game.duo = false; game.joinAt = 0; game.soloOffered = false;
+  if (FROM_HUB) { goHub(); return; } // back to the billboard menu (new code there)
   sendWS({ t: 'kick', slots: [1, 2] });
   sendWS({ t: 'rotate' }); // fresh code + QR for the next pair; the previous players must scan again
   game.forced = false; game.bot = 0; game.items = []; game.fx = [];
@@ -419,9 +506,11 @@ function sendState(s) {
   if (!players[s]) return;
   // someone who joined the bot's slot during a bot round waits for the next round
   if (game.bot === s && game.phase !== 'lobby') return toPlayer(s, { t: 'state', phase: 'wait', score: 0, time: Math.ceil(game.timeLeft), stun: false, other: false });
-  // canSolo: alone in the lobby (other slot empty) → the phone offers "Main sendiri lawan Bot"
+  // choose: alone in the lobby → the phone asks "main berdua / main sendiri";
+  // canSolo: chose berdua but the friend is late → the phone offers "mulai sendiri saja"
+  const alone = game.phase === 'lobby' && !players[3 - s];
   toPlayer(s, { t: 'state', phase: game.phase, score: P[s].score, time: Math.ceil(game.timeLeft), stun: P[s].stun > 0, other: !!players[3 - s]?.online || !!game.bot,
-    canSolo: game.phase === 'lobby' && !players[3 - s] });
+    choose: alone && !game.duo, duo: !!game.duo, canSolo: alone && !!game.duo && !!game.soloOffered });
 }
 
 function pickItem() {
@@ -441,7 +530,7 @@ function addFx(x, y, text, color) { game.fx.push({ x, y, text, color, life: 1 })
 function splash(x, y, color) { for (let i = 0; i < 12; i++) { const a = Math.random() * Math.PI * 2, v = 200 + Math.random() * 300; game.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 250, r: 6 + Math.random() * 8, color, life: .7, dot: true }); } }
 
 function update(dt) {
-  freeAbandonedSlots();
+  freeAbandonedSlots(); lobbyTimers();
   if (game.phase === 'count') {
     game.countT -= dt; const n = Math.ceil(game.countT);
     if (n !== game.lastSec) { game.lastSec = n; $('countn').textContent = n >= 1 ? n : 'MULAI!'; n >= 1 ? SFX.tick() : SFX.go(); for (const s of [1, 2]) sendState(s); }

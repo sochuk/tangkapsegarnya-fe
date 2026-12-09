@@ -14,16 +14,21 @@
     <div class="logo rb">Tebas<span>Segar!</span></div>
     <p class="tag">Belah buahnya, pecahkan gelembung botolnya, hindari landak laut. HP kamu jadi pedang air.</p>
     <div class="modes">
-      <button class="mode" data-m="2p"><b class="rb">2 PEMAIN</b><span>Dua HP, satu arena. Rebut buahnya!</span></button>
-      <div class="mode cpu" data-m="cpu"><b class="rb">LAWAN CPU</b><span>Satu HP melawan pedang hijau.</span>
+      <button class="mode" data-m="2p"><b class="rb">MAIN BERDUA</b><span>Dua HP, satu arena. Teman scan QR setelah dipilih.</span></button>
+      <div class="mode cpu" data-m="cpu"><b class="rb">MAIN SENDIRI</b><span>Satu HP melawan pedang hijau (CPU).</span>
         <div class="lv"><button data-l="santai">Santai</button><button data-l="sedang" class="on">Sedang</button><button data-l="jago">Jago</button></div></div>
       <div class="mode onl" data-m="on"><b class="rb">ONLINE</b><span>Lawan layar lain di kota mana pun.</span>
         <div class="lv"><button data-o="host">Buat room</button><button data-o="mm">Cari lawan</button></div>
         <div class="jn"><input id="jcode" maxlength="4" placeholder="KODE" autocomplete="off"><button data-o="join">Gabung</button></div></div>
     </div>
+    <div class="reward" id="reward" hidden></div>
     <p class="mhint">Pilih mode dengan mouse, atau dari HP Pemain 1. Mouse juga bisa jadi pedang P1 untuk mencoba.</p>
   </section>
 
+  <img id="brandLogo" alt="" hidden>
+  <aside id="board" class="card" hidden><h3 class="rb">🏆 Leaderboard hari ini</h3><ol id="boardList"></ol></aside>
+  <div id="soundGate" hidden><div class="card"><div style="font-size:120px;line-height:1">🔊</div><h2 class="rb">Sentuh / klik layar untuk mulai</h2><p>Browser butuh satu sentuhan supaya suara game menyala. Setelah itu QR untuk pemain muncul.</p></div></div>
+  <div id="soundHint" hidden>🔇 Suara mati, klik layar sekali untuk menyalakan</div>
   <!-- QR card (menu + lobby) -->
   <aside id="qr" class="card">
     <h3 class="rb">Scan untuk jadi pedang</h3>
@@ -72,6 +77,7 @@
   <section id="res" class="scr">
     <div class="res card"><h2 class="rb" id="rsTitle">HASIL TEBAS</h2><div id="rsRows"></div><div class="st" id="rsStats"></div>
       <div class="btns"><button class="btn y" id="rsAgain">MAIN LAGI</button><button class="btn" id="rsMenu">GANTI MODE</button></div>
+      <p class="small" id="rsBoard"></p>
       <p class="small" id="rsNext"></p></div>
     <div id="emos"></div>
   </section>

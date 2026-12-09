@@ -16,6 +16,48 @@
   document.querySelector('#qr h3').textContent = CF.texts.scanTitle;
   document.title = CF.texts.title1 + ' ' + CF.texts.title2;
   for (const [m, on] of Object.entries(MODES)) document.querySelectorAll(`.mode[data-m="${m}"]`).forEach((el) => { el.style.display = on ? '' : 'none'; });
+  document.body.classList.toggle('fresho', CF.style === 'fresho');
+  if (CF.assets.logo) { $('brandLogo').src = CF.assets.logo; $('brandLogo').hidden = false; }
+  if (CF.texts.rewardText) { $('reward').textContent = '🎁 ' + CF.texts.rewardText; $('reward').hidden = false; }
+
+  /* ---------- sound: built-in beeps or uploaded files; sound is mandatory on a billboard ---------- */
+  let AC = null;
+  const audio = () => { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume().catch(() => {}); } catch (e) {} };
+  function beep(f, d = 0.12, type = 'sine', vol = 0.16, slide = 0) {
+    if (!AC || AC.state !== 'running') return;
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f;
+    if (slide) o.frequency.linearRampToValueAtTime(f + slide, AC.currentTime + d);
+    g.gain.setValueAtTime(vol, AC.currentTime); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + d); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + d);
+  }
+  const BEEP = {
+    cut: () => beep(520 + Math.random() * 120, 0.1, 'triangle', 0.16, 260),
+    pop: () => { beep(784, 0.1, 'triangle', 0.18); setTimeout(() => beep(1046, 0.14, 'triangle', 0.16), 70); },
+    hit: () => beep(150, 0.4, 'sawtooth', 0.22, -90),
+    combo: () => { beep(660, 0.09, 'square', 0.08); setTimeout(() => beep(880, 0.09, 'square', 0.08), 80); setTimeout(() => beep(1175, 0.14, 'square', 0.08), 160); },
+    skill: () => beep(440, 0.5, 'triangle', 0.18, 660),
+    tick: () => beep(880, 0.08, 'square', 0.07), go: () => beep(1046, 0.3, 'triangle', 0.2), end: () => { beep(784, 0.15, 'triangle', 0.18); setTimeout(() => beep(1046, 0.3, 'triangle', 0.18), 140); }
+  };
+  const SND = {}; for (const k of ['cut', 'pop', 'hit', 'combo', 'skill']) if (CF.sounds[k]) { SND[k] = new Audio(CF.sounds[k]); SND[k].preload = 'auto'; }
+  const music = CF.sounds.music ? Object.assign(new Audio(CF.sounds.music), { loop: true, volume: 0.5 }) : null;
+  function sfx(k) { const a = SND[k]; if (a) { try { const c = a.cloneNode(); c.volume = 0.8; c.play().catch(() => {}); } catch (e) {} return; } (BEEP[k] || (() => {}))(); }
+  function soundUI() {
+    const off = !AC || AC.state !== 'running', gate = off && !TB.FROM_HUB && (S.scr === 'menu' || S.scr === 'lobby'); // from the menu page the screen was already tapped
+    $('soundGate').hidden = !gate; $('soundHint').hidden = !off || gate;
+    if (music) { if (S.scr === 'hud' && !off) music.play().catch(() => {}); else if (S.scr !== 'hud') { music.pause(); music.currentTime = 0; } }
+  }
+  addEventListener('pointerdown', () => { audio(); setTimeout(soundUI, 60); }, true);
+  addEventListener('keydown', () => { audio(); setTimeout(soundUI, 60); }, true);
+  audio(); setInterval(soundUI, 1000);
+
+  /* ---------- today's leaderboard (kept by the server per game + billboard link) ---------- */
+  let BOARD = [], lastRound = [];
+  function renderBoard() {
+    const on = !!CF.rules.leaderboard, mine = (e) => lastRound.some((r) => r.name === e.name && r.score === e.score);
+    $('board').hidden = !on || S.scr !== 'menu';
+    $('boardList').innerHTML = BOARD.length ? BOARD.map((e, i) => `<li class="${mine(e) ? 'me' : ''}"><b>${i + 1}</b><span>${esc(e.name)}</span><em>${e.score}</em></li>`).join('') : '<li class="empty"><span>Belum ada skor hari ini. Jadilah yang pertama!</span></li>';
+    const rank = BOARD.findIndex(mine);
+    $('rsBoard').textContent = !on || !BOARD.length ? '' : (rank >= 0 ? `🎉 Masuk peringkat ${rank + 1} hari ini! · ` : '🏆 Hari ini: ') + BOARD.slice(0, 3).map((e, i) => `${i + 1}. ${e.name} ${e.score}`).join(' · ');
+  }
 
   /* ---------- stage scale ---------- */
   const stage = $('stage'), view = new TSView($('c'));
@@ -36,15 +78,15 @@
     cal: null, online: null, role: null, // role: 'host' | 'guest' in online play
     oppReady: false, oppName: 'Lawan', snap: null
   };
-  function show(id) { for (const s of ['menu', 'lobby', 'onl', 'cal', 'res']) $(s).classList.toggle('on', s === id); $('hud').classList.toggle('on', id === 'hud'); S.scr = id; qrUI(); }
-  function seatsFull() { const one = S.scr === 'lobby' && S.mode !== '2p'; return one ? !!S.players[1] : !!(S.players[1] && S.players[2]); }
+  function show(id) { for (const s of ['menu', 'lobby', 'onl', 'cal', 'res']) $(s).classList.toggle('on', s === id); $('hud').classList.toggle('on', id === 'hud'); S.scr = id; qrUI(); renderBoard(); soundUI(); }
+  function seatsFull() { if (S.scr === 'menu') return !!S.players[1]; const one = S.scr === 'lobby' && S.mode !== '2p'; return one ? !!S.players[1] : !!(S.players[1] && S.players[2]); }
   function qrUI() { const id = S.scr; $('qr').classList.toggle('on', (id === 'menu' || id === 'lobby' || (id === 'onl' && S.role !== 'guest')) && !seatsFull()); }
 
   /* ---------- phones ---------- */
   let ws = null, roomCode = null, retry = 0;
   function connect() {
     ws = new SSWebSocket('p2p');
-    ws.onopen = () => { retry = 0; let c = null; try { c = sessionStorage.getItem('tebasCode'); } catch (e) {} ws.send(JSON.stringify({ t: 'host', code: c })); };
+    ws.onopen = () => { retry = 0; let c = new URLSearchParams(location.search).get('c'); if (!c) try { c = sessionStorage.getItem('tebasCode'); } catch (e) {} ws.send(JSON.stringify({ t: 'host', code: S.code || c })); };
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } net(m); };
     ws.onclose = () => { setTimeout(connect, Math.min(8000, 800 * ++retry)); };
   }
@@ -54,7 +96,8 @@
   const online = (s) => !!(S.players[s] && S.players[s].online);
   function net(m) {
     if (m.t === 'room') {
-      roomCode = m.code; try { sessionStorage.setItem('tebasCode', m.code); } catch (e) {}
+      roomCode = S.code = m.code; try { sessionStorage.setItem('tebasCode', m.code); } catch (e) {}
+      if (S.backToHub) { location.href = `${TB.BASE}/s/${TB.LINK}?c=${m.code}`; return; }
       $('code').textContent = m.code; const url = PLAY_URL + '?c=' + m.code + (TB.LINK ? '&t=' + TB.LINK : '');
       $('url').textContent = url.replace(/^https?:\/\//, ''); $('qrimg').src = window.ssQR ? ssQR(url, '#12233a') : '';
     }
@@ -64,6 +107,7 @@
     }
     if (m.t === 'joined') { S.ctl[m.slot] = null; pushViews(); }
     if (m.t === 'b' && m.d) phone(m.slot, m.d);
+    if (m.t === 'board') { BOARD = Array.isArray(m.top) ? m.top : []; renderBoard(); }
   }
   function chips() {
     for (const s of [1, 2]) {
@@ -176,7 +220,7 @@
       $('st' + i).classList.toggle('on', p.stun > 0); $('vg' + i).classList.toggle('on', st.rain === i || p.jumbo > 0 || (st.slow && st.slowBy === i));
     }
     const cd = st.t < 0 ? String(Math.ceil(-st.t)) : st.t < 0.6 ? 'TEBAS!' : '';
-    if (cd !== lastCd) { lastCd = cd; const el = $('cd'); el.textContent = cd; el.classList.remove('on'); void el.offsetWidth; if (cd) el.classList.add('on'); el.style.fontSize = cd.length > 1 ? '200px' : '300px'; }
+    if (cd !== lastCd) { lastCd = cd; if (/^\d$/.test(cd)) sfx('tick'); const el = $('cd'); el.textContent = cd; el.classList.remove('on'); void el.offsetWidth; if (cd) el.classList.add('on'); el.style.fontSize = cd.length > 1 ? '200px' : '300px'; }
     $('hint').style.display = st.t < 6 ? '' : 'none';
     $('hint').textContent = st.t < 0 ? 'Angkat HP · siap menebas' : CF.texts.hint;
   }
@@ -191,6 +235,8 @@
       if (e.e === 'hit') { pop(e.x, e.y + 0.8, String(e.pts).replace('-', '−'), true); call(e.x, e.y + 1.8, 'AUW!<small>Kena landak laut</small>', '#c89bff'); }
       if (e.e === 'combo') call(e.x, e.y + 1.4, 'COMBO ×' + e.n + '!<small>+' + e.bonus + ' bonus</small>');
       if (e.e === 'skill') call(e.by ? 5.5 : -5.5, F.cy + 1.5, SKN[e.s].toUpperCase() + '!<small>' + (e.s === 'hujan' ? 'Buah menyembur ke sisimu' : e.s === 'jumbo' ? 'Pedang 4× lebih lebar' : 'Semua melambat · poin ×2') + '</small>', '#ff7ab8');
+      if (e.e === 'cut') sfx('cut'); if (e.e === 'pop') sfx(e.skill ? 'skill' : 'pop'); if (e.e === 'hit') sfx('hit');
+      if (e.e === 'combo') sfx('combo'); if (e.e === 'skill') sfx('skill'); if (e.e === 'go') sfx('go'); if (e.e === 'end') sfx('end');
       if (e.e === 'end') finish(e.win);
     }
   }
@@ -201,6 +247,10 @@
     const s = st ? [g.p[0].score, g.p[1].score] : S.snapS;
     const stats = st ? g.p.map((p) => ({ f: p.fruits, b: p.bottles, best: p.best, l: p.landak })) : S.snapStats || [{}, {}];
     S.lastRes = { win, s, stats, cpu: S.mode === 'cpu' };
+    // leaderboard: human players of this screen (not the CPU, not online play, not mouse tests)
+    lastRound = [];
+    if (!S.role && st) for (const i of (S.mode === '2p' ? [0, 1] : [0])) if (S.players[i + 1] && s[i] > 0) lastRound.push({ name: S.names[i], score: s[i] });
+    if (CF.rules.leaderboard && lastRound.length) tx({ t: 'score', entries: lastRound });
     if (S.role === 'host') oSend({ t: 'res', r: S.lastRes });
     setTimeout(() => results(), 900);
   }
@@ -218,7 +268,7 @@
     if (S.role !== 'guest') {
       let left = CF.rules.resultsSeconds; const tick = () => {
         $('rsNext').textContent = `Kembali ke menu dalam ${left} detik · scan ulang QR untuk main lagi`;
-        if (left-- <= 0) { toMenu(); tx({ t: 'rotate' }); return; }
+        if (left-- <= 0) { if (TB.FROM_HUB) return goHub(); toMenu(); tx({ t: 'rotate' }); return; }
         S.resT = setTimeout(tick, 1000);
       };
       tick();
@@ -297,6 +347,20 @@
     events(m.ev.filter((e) => e.e !== 'end'));
   }
 
+  // back to the billboard menu: everyone is sent off, the room gets a new code, then the menu page opens with it
+  function goHub() { S.backToHub = true; tx({ t: 'kick', slots: [1, 2] }); tx({ t: 'rotate' }); }
+  // time limits so a public screen never gets stuck: choose berdua/sendiri in 30 s, be ready in 90 s,
+  // and (opened from the menu) nobody connected for 15 s = back to the menu
+  const tm = { menuAt: 0, lobbyAt: 0, emptyAt: 0 };
+  setInterval(() => {
+    if (S.backToHub || S.role) return;
+    const now = Date.now(), anyone = S.players[1] || S.players[2];
+    const reset = () => { tm.menuAt = tm.lobbyAt = 0; if (TB.FROM_HUB) goHub(); else { toMenu(); tx({ t: 'kick', slots: [1, 2] }); tx({ t: 'rotate' }); } };
+    if (S.scr === 'menu') { tm.lobbyAt = 0; if (S.players[1]) { tm.menuAt = tm.menuAt || now; if (now - tm.menuAt > 30000) return reset(); } else tm.menuAt = 0; }
+    else if (S.scr === 'lobby') { tm.menuAt = 0; tm.lobbyAt = tm.lobbyAt || now; if (now - tm.lobbyAt > 90000) return reset(); }
+    else tm.menuAt = tm.lobbyAt = 0;
+    if (TB.FROM_HUB && (S.scr === 'menu' || S.scr === 'lobby') && !anyone) { tm.emptyAt = tm.emptyAt || now; if (now - tm.emptyAt > 15000) goHub(); } else tm.emptyAt = 0;
+  }, 1000);
   const offSince = { 1: 0, 2: 0 };
   setInterval(() => {
     for (const s of [1, 2]) {
@@ -305,6 +369,13 @@
       if ((S.scr === 'menu' || S.scr === 'lobby') && Date.now() - offSince[s] > 20000) { offSince[s] = 0; tx({ t: 'kick', slots: [s] }); }
     }
   }, 1000);
+
+  // pick up CMS changes while the screen is idle in the menu (nobody connected): reload with the same room code
+  setInterval(async () => {
+    if (S.scr !== 'menu' || S.players[1] || S.players[2]) return;
+    const r = await TB.fetchConfig();
+    if (r.blocked || (r.conf && JSON.stringify(r.conf) !== JSON.stringify(TB.cfg))) location.reload();
+  }, 20000);
 
   /* ---------- demo behind the menu ---------- */
   let demoG = null;
