@@ -11,7 +11,8 @@
   let FRESHO = false, ASSETS = {}, VMAP = {};
   function readCfg() {
     const CF = (window.TB && TB.cfg) || {}; FRESHO = CF.style === 'fresho'; ASSETS = CF.assets || {};
-    VMAP = FRESHO ? { jeruk: 'lime', apel: 'peach', stroberi: 'lychee', anggur: 'mint', semangka: 'peach' } : {};
+    // every style uses only lime, peach and lychee (AQUA Fruity Fresho); anggur/semangka no longer spawn
+    VMAP = { jeruk: 'lime', apel: 'peach', stroberi: 'lychee', anggur: 'lychee', semangka: 'peach' };
   }
   const vk = (k) => VMAP[k] || k;
 
@@ -58,15 +59,17 @@
   function build(v) {
     v.env = new THREE.Group(); v.scene.add(v.env); v.clouds = [];
     if (FRESHO) tunnelEnv(v); else plazaEnv(v);
-    fountain(v);
+    const n0 = v.scene.children.length; fountain(v);
+    if (FRESHO) for (const o of v.scene.children.slice(n0)) o.visible = false; // the proposal screen has no fountain
     cursors(v);
-    if (ASSETS.background) customBg(v);
+    if (ASSETS.background) customBg(v, ASSETS.background);
+    else if (FRESHO && window.SPR) customBg(v, SPR.url(SPR.tunnel())); // LED-screen background from the proposal
   }
   // uploaded background: hide the built-in surroundings (lights and fountain stay), image fills the screen (cover)
-  function customBg(v) {
+  function customBg(v, url) {
     for (const c of v.env.children) if (!c.isLight) c.visible = false;
     v.scene.fog = null;
-    new THREE.TextureLoader().load(ASSETS.background, (t) => {
+    new THREE.TextureLoader().load(url, (t) => {
       t.encoding = THREE.sRGBEncoding; const A = 16 / 9, I = t.image.width / t.image.height;
       if (I > A) { t.repeat.set(A / I, 1); t.offset.set((1 - A / I) / 2, 0); } else { t.repeat.set(1, I / A); t.offset.set(0, (1 - I / A) / 2); }
       v.scene.background = t;

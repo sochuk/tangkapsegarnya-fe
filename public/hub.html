@@ -98,7 +98,7 @@ body.portrait .steps{flex-direction:column;align-items:center;gap:12px;bottom:60
 
   /* ---------- menu content from the CMS ---------- */
   const ICONS = { tangkap: ['bottleLM', 'lychee', 'bottleLP'], tebas: ['peach', 'lime', 'lychee'] };
-  const ICONS_SKY = { tangkap: ['water', 'orange', 'flavor'], tebas: ['apple', 'orange', 'straw'] };
+  const ICONS_SKY = ICONS;
   let HUB = null;
   async function loadHub() {
     try { const r = await fetch(BASE + '/hub.json?link=' + encodeURIComponent(LINK), { cache: 'no-store' }); const j = await r.json().catch(() => ({})); return r.ok ? { hub: j } : { blocked: j.error || 'Link tidak aktif.' }; }

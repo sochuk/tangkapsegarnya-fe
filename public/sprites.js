@@ -88,57 +88,145 @@
       <path d="M0 0 Q12 -10 22 -14 Q16 2 0 0Z" fill="${c.f('#22a85a', '#9ff5bf')}" stroke="${P.ink}" stroke-width="3" stroke-linejoin="round"/>
       <path d="M-2 -3 Q-9 -9 -13 -16 M2 -2 Q10 -7 16 -10" stroke="#1b7a43" stroke-width="1.6" fill="none" opacity=".7"/></g>`;
   const FBOTTLE = (c, body, light, capC, labelC, l1, l2) => `
-      <rect x="38" y="5" width="24" height="10" rx="3" fill="${c.f(capC, light)}"${c.s}/>
-      <rect x="41" y="14" width="18" height="11" fill="${c.f(body, light)}"${c.s}/>
-      <path d="${BOTTLE}" fill="${c.f(body, light)}"${c.s}/>
-      <rect x="30" y="48" width="40" height="26" fill="${P.label}"${c.s}/>
-      <text x="50" y="59" text-anchor="middle" font-size="8.5" font-weight="900" fill="${labelC}" font-family="Arial,sans-serif">${l1}</text>
-      <text x="50" y="69" text-anchor="middle" font-size="8.5" font-weight="900" fill="${labelC}" font-family="Arial,sans-serif">${l2}</text>
-      ${c.hi(37, 38, 3, 9)}${c.hi(37, 84, 2.5, 5)}`;
+      <rect x="39" y="3" width="22" height="11" rx="3" fill="${c.f('#e9f3ff', '#ffffff')}" stroke="#7aa6d8" stroke-width="1.5"/>
+      ${[42, 46, 50, 54, 58].map((x) => `<line x1="${x}" y1="5" x2="${x}" y2="12" stroke="#b7cde8" stroke-width="1"/>`).join('')}
+      <path d="M41 14 H59 V22 Q70 28 70 40 V86 Q70 95 61 95 H39 Q30 95 30 86 V40 Q30 28 41 22Z" fill="#dff4ff" opacity=".55" stroke="#ffffff" stroke-width="2"/>
+      <path d="M32 44 H68 V86 Q68 93 61 93 H39 Q32 93 32 86Z" fill="${c.f(body, light)}" opacity=".92"/>
+      <path d="M31 50 H69 V76 H31Z" fill="#ffffff" stroke="#cfe0f5" stroke-width="1"/>
+      <text x="50" y="57" text-anchor="middle" font-size="5.5" font-weight="900" fill="#0a4fb3" font-family="Arial,sans-serif">AQUA</text>
+      <text x="50" y="63" text-anchor="middle" font-size="5" font-weight="900" font-style="italic" fill="${labelC}" font-family="Arial,sans-serif">Fruity Fresho</text>
+      <text x="50" y="69" text-anchor="middle" font-size="4.6" font-weight="800" fill="${labelC}" font-family="Arial,sans-serif">${l1}</text>
+      <text x="50" y="74" text-anchor="middle" font-size="4.6" font-weight="800" fill="${labelC}" font-family="Arial,sans-serif">${l2}</text>
+      <rect x="35" y="27" width="4" height="60" rx="2" fill="#fff" opacity=".6"/>`;
   Object.assign(SPR, {
-    lychee: () => svg('0 0 100 100', 200, 200, c => `
-      <circle cx="50" cy="56" r="33" fill="${c.f('#d81e4d', '#ff9ab0')}"${c.s}/>
-      ${Array.from({ length: 26 }, (_, i) => { const a = i * 2.4, r = 8 + (i * 7) % 22; const x = 50 + Math.cos(a) * r, y = 56 + Math.sin(a) * r * 0.95; return `<path d="M${(x - 3).toFixed(1)} ${(y + 2).toFixed(1)} l3 -5 l3 5z" fill="#b5123c" opacity=".55"/>`; }).join('')}
-      <path d="M50 24 Q49 16 53 12" fill="none" stroke="${P.ink}" stroke-width="3.5" stroke-linecap="round"/>
-      ${mint(c, 54, 20, 0.9, 10)}
-      ${c.hi(37, 42, 8, 5, -35)}`),
-    peach: () => svg('0 0 100 100', 200, 200, c => `
-      <path d="M50 26 C30 20 13 38 17 62 C21 84 41 94 50 90 C59 94 79 84 83 62 C87 38 70 20 50 26Z" fill="${c.f('#ff8a5c', '#ffe0b8')}"${c.s}/>
-      <path d="M50 28 C43 48 45 70 50 88" fill="none" stroke="#e2603a" stroke-width="2.6" opacity=".6"/>
-      <ellipse cx="66" cy="66" rx="14" ry="12" fill="#ff5e7e" opacity=".35"/>
-      <path d="M50 27 Q50 18 54 13" fill="none" stroke="${P.ink}" stroke-width="3.5" stroke-linecap="round"/>
-      ${mint(c, 55, 21, 0.85, 15)}
-      ${c.hi(32, 46, 5, 10, 20)}`),
-    lime: () => svg('0 0 100 100', 200, 200, c => `
-      <ellipse cx="50" cy="56" rx="36" ry="30" transform="rotate(-18 50 56)" fill="${c.f('#4fb82a', '#d6ff8a')}"${c.s}/>
-      <path d="M17 66 q-6 -3 -6 -9 M83 46 q6 3 6 9" stroke="${P.ink}" stroke-width="3.5" stroke-linecap="round" fill="none"/>
-      ${Array.from({ length: 14 }, (_, i) => `<circle cx="${(34 + (i * 13) % 34).toFixed(0)}" cy="${(44 + (i * 7) % 26).toFixed(0)}" r="1.4" fill="#2f8a1a" opacity=".45"/>`).join('')}
-      ${mint(c, 58, 28, 0.85, 20)}
-      ${c.hi(35, 46, 8, 5, -30)}`),
-    mint: () => svg('0 0 100 100', 200, 200, c => `${mint(c, 50, 72, 2.2, 0)}${mint(c, 44, 60, 1.6, -40)}${mint(c, 58, 58, 1.5, 35)}`),
     bottleLP: () => svg('0 0 100 100', 200, 200, c => FBOTTLE(c, '#ff7aa8', '#ffe3ee', '#ff2f86', '#e0186a', 'LYCHEE', 'PEACH') +
       `<polygon points="80,8 84,18 95,18 86,25 89,36 80,29 71,36 74,25 65,18 76,18" fill="${P.star}" stroke="${P.ink}" stroke-width="2.5" stroke-linejoin="round"/>`),
     bottleLM: () => svg('0 0 100 100', 200, 200, c => FBOTTLE(c, '#3fd27f', '#e2fff0', '#12a052', '#0e8a45', 'LIME', 'MINT')),
-    // dark-blue tunnel with neon arches, LED walls and a splash of water + ice at the bottom
-    tunnel: () => {
-      const arches = Array.from({ length: 7 }, (_, i) => {
-        const k = Math.pow(0.72, i), w = 150 * k, h = 82 * k, x = 80 - w / 2, y = 88 - h, r = 14 * k;
-        return `<path d="M${x} 88 V${y + r} Q${x} ${y} ${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V88" fill="none" stroke="#3ad1ff" stroke-width="${(1.6 * k + 0.4).toFixed(2)}" opacity="${(1 - i * 0.1).toFixed(2)}" filter="url(#glow)"/>`;
-      }).join('');
-      const floor = Array.from({ length: 9 }, (_, i) => `<path d="M80 50 L${(i * 20).toFixed(0)} 90" stroke="#2a8cff" stroke-width=".35" opacity=".45"/>`).join('');
-      const panels = (side) => Array.from({ length: 5 }, (_, i) => { const x = side < 0 ? 2 + i * 7 : 158 - (i + 1) * 7; return `<rect x="${x}" y="${20 + i * 3}" width="6" height="${40 - i * 6}" rx="1" fill="#1b5fd6" opacity="${(0.35 - i * 0.05).toFixed(2)}" stroke="#6fd8ff" stroke-width=".3"/>`; }).join('');
-      const ice = [[14, 80, 6, -12], [30, 84, 4.5, 18], [128, 82, 5.5, 10], [146, 79, 6.5, -20], [62, 86, 3.5, 8], [100, 86, 4, -6]]
-        .map(([x, y, s, r]) => `<rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" rx="${s * 0.25}" transform="rotate(${r} ${x} ${y})" fill="#dff6ff" opacity=".75" stroke="#9fe8ff" stroke-width=".3"/>`).join('');
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90" width="1920" height="1080" preserveAspectRatio="none">
-      <defs><linearGradient id="tb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#030b24"/><stop offset=".55" stop-color="#0a2a6b"/><stop offset="1" stop-color="#0d3f9e"/></linearGradient>
-      <radialGradient id="tc" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#5fd0ff" stop-opacity=".55"/><stop offset="1" stop-color="#5fd0ff" stop-opacity="0"/></radialGradient>
-      <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-      <rect width="160" height="90" fill="url(#tb)"/><ellipse cx="80" cy="50" rx="46" ry="26" fill="url(#tc)"/>
-      ${panels(-1)}${panels(1)}${arches}${floor}
-      <path d="M0 80 Q20 74 40 79 T80 77 T120 79 T160 75 V90 H0Z" fill="#1a8fe0" opacity=".85"/>
-      <path d="M0 85 Q12 82 24 85 T48 85 T72 85 T96 85 T120 85 T144 85 T160 84 V90 H0Z" fill="#7fd6ff" opacity=".7"/>${ice}</svg>`;
-    }
   });
+  // ---- AQUA Fruity Fresho art (proposal slides 37-39): glossy lychee, peach, lime with mint,
+  // deep-blue LED-screen background with light network, water splash and ice ----
+  let fid = 0;
+  const FR = {
+    grad(defs, stops, type = 'radial', attrs = 'cx="35%" cy="30%" r="75%"') {
+      const id = 'fr' + (fid++);
+      defs.push(`<${type}Gradient id="${id}" ${attrs}>${stops.map(([o, col, op = 1]) => `<stop offset="${o}" stop-color="${col}" stop-opacity="${op}"/>`).join('')}</${type}Gradient>`);
+      return `url(#${id})`;
+    },
+    leaf(d, x, y, s = 1, rot = 0) {
+      const g = FR.grad(d, [[0, '#b9ff8a'], [0.5, '#3ccf5a'], [1, '#178a3a']], 'linear', 'x1="0" y1="0" x2="1" y2="1"');
+      return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">
+        <path d="M0 0 C6 -12 22 -18 34 -14 C30 -2 16 6 0 0Z" fill="${g}" stroke="#0f6a2c" stroke-width=".8"/>
+        <path d="M1 -1 C10 -7 20 -11 31 -13" stroke="#e8ffd8" stroke-width="1.1" fill="none" opacity=".8"/>
+        ${[8, 15, 22].map((t) => `<path d="M${t} ${-t * 0.4} l3 -5 M${t} ${-t * 0.4} l2 5" stroke="#e8ffd8" stroke-width=".7" opacity=".6"/>`).join('')}</g>`;
+    },
+    lychee(d, x, y, r) {
+      const g = FR.grad(d, [[0, '#ff9fb2'], [0.35, '#ff3d64'], [0.75, '#c8103c'], [1, '#7a0624']]);
+      let bumps = '';
+      for (let i = 0; i < 70; i++) {
+        const a = i * 2.39996, rr = r * 0.92 * Math.sqrt((i + 0.5) / 70);
+        const bx = x + Math.cos(a) * rr, by = y + Math.sin(a) * rr, s = r * 0.085;
+        bumps += `<path d="M${(bx - s).toFixed(1)} ${(by + s * 0.6).toFixed(1)} L${bx.toFixed(1)} ${(by - s).toFixed(1)} L${(bx + s).toFixed(1)} ${(by + s * 0.6).toFixed(1)}Z" fill="${i % 3 ? '#8a0a2c' : '#ffb0c0'}" opacity="${i % 3 ? 0.35 : 0.45}"/>`;
+      }
+      return `<circle cx="${x}" cy="${y}" r="${r}" fill="${g}"/>${bumps}
+        <ellipse cx="${x - r * 0.38}" cy="${y - r * 0.42}" rx="${r * 0.28}" ry="${r * 0.15}" transform="rotate(-35 ${x - r * 0.38} ${y - r * 0.42})" fill="#fff" opacity=".7"/>
+        <path d="M${x} ${y - r * 0.95} q${-r * 0.05} ${-r * 0.25} ${r * 0.12} ${-r * 0.36}" stroke="#6b3b12" stroke-width="${(r * 0.07).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
+    },
+    lycheeFlesh(d, x, y, r) {
+      const sh = FR.grad(d, [[0, '#ff5a7a'], [1, '#a00a32']], 'linear', 'x1="0" y1="0" x2="0" y2="1"');
+      const fl = FR.grad(d, [[0, '#ffffff'], [0.5, '#f6f2ea'], [1, '#d8d0bf']], 'radial', 'cx="40%" cy="35%" r="70%"');
+      return `<path d="M${x - r} ${y} A${r} ${r} 0 0 0 ${x + r} ${y} Z" fill="${sh}"/>
+        <path d="M${x - r} ${y} l${r * 0.25} ${-r * 0.18} l${r * 0.25} ${r * 0.16} l${r * 0.25} ${-r * 0.18} l${r * 0.25} ${r * 0.16} l${r * 0.25} ${-r * 0.18} l${r * 0.25} ${r * 0.16} l${r * 0.25} ${-r * 0.18} l${r * 0.25} ${r * 0.2}Z" fill="${sh}"/>
+        <ellipse cx="${x}" cy="${y - r * 0.28}" rx="${r * 0.82}" ry="${r * 0.78}" fill="${fl}" opacity=".96"/>
+        <ellipse cx="${x - r * 0.28}" cy="${y - r * 0.62}" rx="${r * 0.22}" ry="${r * 0.12}" transform="rotate(-25 ${x - r * 0.28} ${y - r * 0.62})" fill="#fff"/>
+        <path d="M${x + r * 0.3} ${y - r * 0.9} q${r * 0.35} ${r * 0.35} ${r * 0.2} ${r * 0.9}" stroke="#fff" stroke-width="${(r * 0.06).toFixed(1)}" fill="none" opacity=".8" stroke-linecap="round"/>`;
+    },
+    peach(d, x, y, r) {
+      const g = FR.grad(d, [[0, '#fff0b0'], [0.35, '#ffbe6a'], [0.7, '#ff7a52'], [1, '#d83a4c']]);
+      const blush = FR.grad(d, [[0, '#ff3d5c', 0.65], [1, '#ff3d5c', 0]], 'radial', 'cx="50%" cy="50%" r="50%"');
+      return `<path d="M${x} ${y - r * 0.78} C${x - r * 0.75} ${y - r * 1.05} ${x - r * 1.08} ${y - r * 0.2} ${x - r * 0.95} ${y + r * 0.28} C${x - r * 0.8} ${y + r * 0.92} ${x - r * 0.2} ${y + r * 1.05} ${x} ${y + r * 0.95} C${x + r * 0.2} ${y + r * 1.05} ${x + r * 0.8} ${y + r * 0.92} ${x + r * 0.95} ${y + r * 0.28} C${x + r * 1.08} ${y - r * 0.2} ${x + r * 0.75} ${y - r * 1.05} ${x} ${y - r * 0.78}Z" fill="${g}"/>
+        <ellipse cx="${x + r * 0.35}" cy="${y + r * 0.3}" rx="${r * 0.55}" ry="${r * 0.5}" fill="${blush}"/>
+        <path d="M${x} ${y - r * 0.74} C${x - r * 0.2} ${y - r * 0.1} ${x - r * 0.12} ${y + r * 0.5} ${x} ${y + r * 0.9}" stroke="#c8503a" stroke-width="${(r * 0.05).toFixed(1)}" fill="none" opacity=".5"/>
+        <ellipse cx="${x - r * 0.5}" cy="${y - r * 0.25}" rx="${r * 0.14}" ry="${r * 0.3}" transform="rotate(20 ${x - r * 0.5} ${y - r * 0.25})" fill="#fff" opacity=".6"/>`;
+    },
+    peachHalf(d, x, y, r) {
+      const sk = FR.grad(d, [[0, '#ff9a5a'], [1, '#d8344a']], 'linear', 'x1="0" y1="0" x2="1" y2="1"');
+      const fl = FR.grad(d, [[0, '#ffe9a0'], [0.6, '#ffbf4a'], [1, '#ff8a2a']], 'radial', 'cx="45%" cy="45%" r="60%"');
+      const pit = FR.grad(d, [[0, '#c8602a'], [1, '#6b2a12']], 'radial', 'cx="40%" cy="35%" r="70%"');
+      return `<circle cx="${x}" cy="${y}" r="${r}" fill="${sk}"/><circle cx="${x}" cy="${y}" r="${r * 0.88}" fill="${fl}"/>
+        <ellipse cx="${x + r * 0.05}" cy="${y + r * 0.05}" rx="${r * 0.3}" ry="${r * 0.36}" fill="#ff7a3a" opacity=".55"/>
+        <ellipse cx="${x + r * 0.05}" cy="${y + r * 0.05}" rx="${r * 0.22}" ry="${r * 0.28}" fill="${pit}"/>
+        <ellipse cx="${x - r * 0.45}" cy="${y - r * 0.45}" rx="${r * 0.2}" ry="${r * 0.1}" transform="rotate(-40 ${x - r * 0.45} ${y - r * 0.45})" fill="#fff" opacity=".7"/>`;
+    },
+    lime(d, x, y, r) {
+      const g = FR.grad(d, [[0, '#e6ff9a'], [0.35, '#8ee03a'], [0.75, '#3fa52a'], [1, '#1f6a18']]);
+      let pores = '';
+      for (let i = 0; i < 30; i++) { const a = i * 2.39996, rr = r * 0.85 * Math.sqrt((i + 0.5) / 30); pores += `<circle cx="${(x + Math.cos(a) * rr * 1.15).toFixed(1)}" cy="${(y + Math.sin(a) * rr * 0.9).toFixed(1)}" r="${(r * 0.03).toFixed(1)}" fill="#1f6a18" opacity=".35"/>`; }
+      return `<ellipse cx="${x}" cy="${y}" rx="${r * 1.12}" ry="${r * 0.92}" fill="${g}"/>${pores}
+        <path d="M${x + r * 1.1} ${y - r * 0.05} q${r * 0.14} 0 ${r * 0.16} ${r * 0.1}" stroke="#2f7a18" stroke-width="${(r * 0.1).toFixed(1)}" stroke-linecap="round" fill="none"/>
+        <ellipse cx="${x - r * 0.45}" cy="${y - r * 0.4}" rx="${r * 0.32}" ry="${r * 0.14}" transform="rotate(-25 ${x - r * 0.45} ${y - r * 0.4})" fill="#fff" opacity=".65"/>`;
+    },
+    limeSlice(d, x, y, r) {
+      const fl = FR.grad(d, [[0, '#f4ffd0'], [0.5, '#c8f060'], [1, '#86cf2a']], 'radial', 'cx="50%" cy="50%" r="50%"');
+      let seg = '';
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; seg += `<line x1="${x}" y1="${y}" x2="${(x + Math.cos(a) * r * 0.78).toFixed(1)}" y2="${(y + Math.sin(a) * r * 0.78).toFixed(1)}" stroke="#f6ffe0" stroke-width="${(r * 0.05).toFixed(1)}" stroke-linecap="round"/>`; }
+      return `<circle cx="${x}" cy="${y}" r="${r}" fill="#2f9a22"/><circle cx="${x}" cy="${y}" r="${r * 0.92}" fill="#effbd0"/>
+        <circle cx="${x}" cy="${y}" r="${r * 0.82}" fill="${fl}"/>${seg}<circle cx="${x}" cy="${y}" r="${r * 0.1}" fill="#f6ffe0"/>
+        <ellipse cx="${x - r * 0.4}" cy="${y - r * 0.42}" rx="${r * 0.22}" ry="${r * 0.1}" transform="rotate(-40 ${x - r * 0.4} ${y - r * 0.42})" fill="#fff" opacity=".8"/>`;
+    },
+    ice(d, x, y, s, rot) {
+      const g = FR.grad(d, [[0, '#ffffff', 0.95], [0.5, '#bfefff', 0.7], [1, '#6fcfff', 0.55]], 'linear', 'x1="0" y1="0" x2="1" y2="1"');
+      return `<g transform="rotate(${rot} ${x} ${y})"><rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" rx="${s * 0.22}" fill="${g}" stroke="#e8fbff" stroke-width="${(s * 0.04).toFixed(1)}"/>
+        <rect x="${x - s * 0.3}" y="${y - s * 0.32}" width="${s * 0.35}" height="${s * 0.12}" rx="${s * 0.05}" fill="#fff" opacity=".85"/></g>`;
+    },
+    // water splash band along the bottom edge (w = width, y = top of the splash)
+    splash(d, w, y, h) {
+      const g1 = FR.grad(d, [[0, '#9fe8ff', 0.95], [0.5, '#2fa8ff', 0.9], [1, '#0a5fd0', 0.95]], 'linear', 'x1="0" y1="0" x2="0" y2="1"');
+      const g2 = FR.grad(d, [[0, '#ffffff', 0.95], [1, '#8fdcff', 0.6]], 'linear', 'x1="0" y1="0" x2="0" y2="1"');
+      const wave = (yy, amp, n, ph) => { let p = `M0 ${yy}`; const st = w / n; for (let i = 0; i < n; i++) { const x0 = i * st; p += ` Q${(x0 + st / 4).toFixed(0)} ${(yy - amp * Math.sin(i + ph)).toFixed(0)} ${(x0 + st / 2).toFixed(0)} ${yy} T${(x0 + st).toFixed(0)} ${yy}`; } return p + ` V${y + h + 40} H0Z`; };
+      let drops = '';
+      for (let i = 0; i < 60; i++) { const dx = (i * 137.5) % w, dy = y - 10 - ((i * 53) % 120), rr = 3 + (i * 7) % 9; drops += `<ellipse cx="${dx.toFixed(0)}" cy="${dy}" rx="${rr * 0.8}" ry="${rr}" fill="#dff7ff" opacity="${(0.35 + (i % 5) * 0.1).toFixed(2)}"/>`; }
+      // curling crests rising at both sides, like the splash framing the proposal slides
+      const burst = (cx, dir) => { let o = ''; for (let i = 0; i < 9; i++) { const ang = (-90 + dir * (15 + i * 9)) * Math.PI / 180, L = 120 + (i * 37) % 120; const ex = cx + Math.cos(ang) * L, ey = y + 40 + Math.sin(ang) * L; o += `<path d="M${cx} ${y + 50} Q${((cx + ex) / 2 + dir * 20).toFixed(0)} ${((y + 50 + ey) / 2).toFixed(0)} ${ex.toFixed(0)} ${ey.toFixed(0)}" stroke="#bff0ff" stroke-width="${14 - i}" stroke-linecap="round" fill="none" opacity=".75"/><circle cx="${(ex + dir * 10).toFixed(0)}" cy="${(ey - 14).toFixed(0)}" r="${9 - (i % 4)}" fill="#e8fbff" opacity=".85"/>`; } return o; };
+      return `${burst(60, 1)}${burst(w - 60, -1)}<path d="${wave(y + 30, 26, 9, 0)}" fill="${g1}"/><path d="${wave(y + 62, 16, 13, 1.3)}" fill="${g2}" opacity=".55"/>
+        <path d="${wave(y + 90, 12, 17, 2.1)}" fill="#1f7fe8" opacity=".85"/>${drops}`;
+    },
+  };
+  // one composed fruit item (main fruit + cut piece + mint), 100x100 view
+  const fresh = (build) => { const d = []; const body = build(d); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="200" height="200"><defs>${d.join('')}<filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#00163f" flood-opacity=".45"/></filter></defs><g filter="url(#sh)">${body}</g></svg>`; };
+  Object.assign(SPR, {
+    lychee: () => fresh((d) => `${FR.leaf(d, 46, 26, 0.9, -30)}${FR.lychee(d, 42, 52, 30)}${FR.lycheeFlesh(d, 68, 74, 20)}`),
+    peach: () => fresh((d) => `${FR.leaf(d, 50, 20, 0.95, -20)}${FR.peach(d, 44, 50, 34)}${FR.peachHalf(d, 72, 76, 19)}`),
+    lime: () => fresh((d) => `${FR.leaf(d, 50, 24, 0.9, -25)}${FR.lime(d, 42, 50, 30)}${FR.limeSlice(d, 70, 74, 21)}`),
+    mint: () => fresh((d) => `${FR.leaf(d, 18, 70, 2, -30)}${FR.leaf(d, 30, 88, 1.6, -60)}`),
+    // background like the game screens in the proposal: deep-blue LED wall, light network, bokeh, ice, splash, fruit corners
+    tunnel: () => {
+      const d = [], W = 1920, H = 1080;
+      const base = FR.grad(d, [[0, '#2f8cff'], [0.45, '#0c3fb0'], [1, '#030f3a']], 'radial', 'cx="50%" cy="38%" r="75%"');
+      const glow = FR.grad(d, [[0, '#7fe6ff', 0.55], [1, '#7fe6ff', 0]], 'radial', 'cx="50%" cy="50%" r="50%"');
+      const streak = FR.grad(d, [[0, '#ffffff', 0], [0.5, '#e6fbff', 0.9], [1, '#ffffff', 0]], 'linear', 'x1="0" y1="0" x2="1" y2="0"');
+      // light network (plexus)
+      const pts = []; for (let i = 0; i < 46; i++) pts.push([(i * 397 + 120) % W, 80 + ((i * 271) % 620)]);
+      let net = '';
+      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) { const dx = pts[i][0] - pts[j][0], dy = pts[i][1] - pts[j][1]; if (dx * dx + dy * dy < 260 * 260) net += `<line x1="${pts[i][0]}" y1="${pts[i][1]}" x2="${pts[j][0]}" y2="${pts[j][1]}" stroke="#8fe4ff" stroke-width="1.6" opacity=".28"/>`; }
+      net += pts.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${3 + (i % 3) * 2}" fill="#dff8ff" opacity=".8"/>`).join('');
+      let bokeh = ''; for (let i = 0; i < 26; i++) bokeh += `<circle cx="${(i * 733) % W}" cy="${60 + (i * 389) % 760}" r="${10 + (i * 17) % 34}" fill="#bff0ff" opacity="${(0.05 + (i % 4) * 0.035).toFixed(3)}"/>`;
+      const streaks = [[260, 210, -18, 900], [980, 140, -14, 1100], [520, 520, -20, 760], [1400, 430, -16, 700]].map(([x, y, r, l]) => `<rect x="${x - l / 2}" y="${y - 3}" width="${l}" height="6" rx="3" fill="${streak}" transform="rotate(${r} ${x} ${y})" opacity=".55" filter="url(#bl)"/>`).join('');
+      const ices = [[90, 860, 70, -15], [300, 930, 52, 20], [640, 960, 40, 8], [1290, 960, 44, -10], [1640, 930, 56, 15], [1830, 860, 72, -22], [210, 330, 36, 25], [1720, 300, 40, -18]].map(([x, y, s, r]) => FR.ice(d, x, y, s, r)).join('');
+      const left = `${FR.leaf(d, 130, 880, 3.2, -40)}${FR.lychee(d, 120, 960, 86)}${FR.lycheeFlesh(d, 270, 1010, 58)}${FR.leaf(d, 330, 960, 2.2, -10)}`;
+      const right = `${FR.leaf(d, 1700, 860, 3, -150)}${FR.peachHalf(d, 1640, 990, 72)}${FR.limeSlice(d, 1810, 940, 84)}${FR.leaf(d, 1880, 1040, 2.4, -120)}`;
+      const front = FR.splash(d, W, 900, 180) + ices + left + right; // build first: it adds gradients to defs
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="none">
+      <defs>${d.join('')}<filter id="bl" x="-10%" y="-200%" width="120%" height="500%"><feGaussianBlur stdDeviation="4"/></filter>
+      <filter id="nb" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="7"/></filter></defs>
+      <rect width="${W}" height="${H}" fill="${base}"/><ellipse cx="${W / 2}" cy="${H * 0.4}" rx="${W * 0.38}" ry="${H * 0.34}" fill="${glow}"/>
+      ${bokeh}${net}${streaks}
+      <rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="36" fill="none" stroke="#5fe0ff" stroke-width="10" opacity=".75" filter="url(#nb)"/>
+      <rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="36" fill="none" stroke="#dff8ff" stroke-width="3" opacity=".8"/>
+      ${front}</svg>`;
+    },
+  });
+  // only lime, lychee and peach in every game: older themes that still name other fruits/bottles show the Fresho art
+  Object.assign(SPR, { orange: SPR.lime, apple: SPR.peach, straw: SPR.lychee, grape: SPR.lychee, water: SPR.bottleLM, flavor: SPR.bottleLP });
   SPR.url = (s) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
   window.SPR = SPR;
 })();

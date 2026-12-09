@@ -17,7 +17,7 @@
       thanks: 'Terima kasih sudah main!',
       rewardText: ''
     },
-    style: 'plaza', // plaza (juice-bar plaza) | fresho (neon tunnel, lychee/peach/lime/mint)
+    style: 'fresho', // plaza (juice-bar plaza) | fresho (neon tunnel, lychee/peach/lime/mint)
     rules: { roundSeconds: 60, resultsSeconds: 15, ptsFruit: 5, ptsBotol: 10, ptsRasa: 20, ptsLandak: -15, cutSpeed: 7, chanceBotol: 11, chanceRasa: 4, chanceLandak: 11, leaderboard: 1 },
     modes: { twoPlayer: 1, cpu: 1, online: 0 },
     // uploaded images (empty = built-in 3D): background, logo, and one per object kind
@@ -53,7 +53,7 @@
   // opened from the billboard menu (/s/<link>/tebas?hub=1&c=CODE): same room, and back to the menu after the round
   const FROM_HUB = new URLSearchParams(location.search).get('hub') === '1' && !!LINK;
   const TB = window.TB = { BASE, LINK, FROM_HUB, DEFAULTS, merge, fetchConfig, cfg: merge({}) };
-  TB.ready = fetchConfig().then((res) => { if (res.conf) TB.cfg = res.conf; TB.blocked = res.blocked || null; if (window.TSGame) TSGame.configure(TB.cfg.rules); return TB.cfg; });
+  TB.ready = fetchConfig().then((res) => { if (res.conf) TB.cfg = res.conf; TB.blocked = res.blocked || null; if (window.TSGame) TSGame.configure(Object.assign({}, TB.cfg.rules, { fruits: ['jeruk', 'apel', 'stroberi'] /* lime, peach, lychee only */ })); return TB.cfg; });
   // load a script once the config is in (game.js reads it when it starts)
   TB.boot = (src) => TB.ready.then(() => {
     if (TB.blocked) return showBlocked(TB.blocked); // link disabled or expired in the CMS

@@ -11,7 +11,7 @@ window.TS_DEFAULTS = {
     botName: 'Bot',
     rewardText: ''          // e.g. "Menangkan merchandise eksklusif!" (empty = hidden)
   },
-  style: 'sky',             // sky | tunnel (dark-blue neon tunnel, AQUA Fruity Fresho proposal)
+  style: 'tunnel',          // sky | tunnel (dark-blue neon tunnel, AQUA Fruity Fresho proposal)
   rules: {
     roundSeconds: 60,
     resultsSeconds: 12,
@@ -25,12 +25,11 @@ window.TS_DEFAULTS = {
   // type: normal | bonus (glow, falls faster) | bomb (stuns the catcher)
   // group: items with the same group share one row on the results screen
   items: [
-    { id: 'water', name: 'Botol air', sprite: 'water', image: '', type: 'normal', group: 'Air', points: 10, weight: 34, size: 130, color: '#4fc3f7' },
-    { id: 'orange', name: 'Jeruk', sprite: 'orange', image: '', type: 'normal', group: 'Buah', points: 5, weight: 10, size: 110, color: '#ffb347' },
-    { id: 'straw', name: 'Stroberi', sprite: 'straw', image: '', type: 'normal', group: 'Buah', points: 5, weight: 10, size: 110, color: '#ffb347' },
-    { id: 'apple', name: 'Apel', sprite: 'apple', image: '', type: 'normal', group: 'Buah', points: 5, weight: 10, size: 110, color: '#ffb347' },
-    { id: 'grape', name: 'Anggur', sprite: 'grape', image: '', type: 'normal', group: 'Buah', points: 5, weight: 10, size: 110, color: '#ffb347' },
-    { id: 'flavor', name: 'Botol rasa buah', sprite: 'flavor', image: '', type: 'bonus', group: 'Rasa', points: 20, weight: 8, size: 130, color: '#ff3d7f' },
+    { id: 'limemint', name: 'Botol Lime Mint', sprite: 'bottleLM', image: '', type: 'normal', group: 'Botol', points: 10, weight: 30, size: 130, color: '#5fdc94' },
+    { id: 'lychee', name: 'Leci', sprite: 'lychee', image: '', type: 'normal', group: 'Buah', points: 5, weight: 14, size: 110, color: '#ff8fa6' },
+    { id: 'peach', name: 'Persik', sprite: 'peach', image: '', type: 'normal', group: 'Buah', points: 5, weight: 14, size: 110, color: '#ffb07a' },
+    { id: 'lime', name: 'Jeruk nipis', sprite: 'lime', image: '', type: 'normal', group: 'Buah', points: 5, weight: 14, size: 110, color: '#a6e25a' },
+    { id: 'lycheepeach', name: 'Botol Lychee Peach', sprite: 'bottleLP', image: '', type: 'bonus', group: 'Botol Rasa', points: 20, weight: 8, size: 130, color: '#ff5a8a' },
     { id: 'bomb', name: 'Bom', sprite: 'bomb', image: '', type: 'bomb', group: 'Bom', points: -15, weight: 18, size: 120, color: '#2b2f3a' }
   ],
   assets: { background: '', backgroundPortrait: '', phoneBackground: '', catcher1: '', catcher2: '', logo: '' },

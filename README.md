@@ -24,8 +24,8 @@ Aturan "suara wajib" (layar "Sentuh / klik layar untuk mulai") ada di menu; game
 
 ## Tema AQUA Fruity Fresho dan leaderboard
 
-- Catch-A-Fruit: gaya **Tunnel Neon** (latar tunnel biru), gambar bawaan leci, persik, jeruk nipis, daun mint, botol Lime Mint dan Lychee Peach, logo brand, kartu hadiah.
-- Fresho Slash: gaya **Tunnel Neon** 3D (lengkungan neon, dinding LED, botol raksasa) dengan buah leci, persik, jeruk nipis, dan mint. Gambar setiap benda, latar, logo, dan suara (tebas, pecah botol, landak, combo, skill, musik) bisa diunggah dari CMS; gambar buah terbelah dua saat ditebas.
+- Catch-A-Fruit: gaya **Tunnel Neon** (latar tunnel biru), gambar bawaan leci, persik, jeruk nipis, botol Lime Mint dan Lychee Peach, logo brand, kartu hadiah.
+- Fresho Slash: gaya **Tunnel Neon** 3D (lengkungan neon, dinding LED, botol raksasa) dengan tiga buah saja: leci, persik, dan jeruk nipis. Gambar setiap benda, latar, logo, dan suara (tebas, pecah botol, landak, combo, skill, musik) bisa diunggah dari CMS; gambar buah terbelah dua saat ditebas.
 - **Leaderboard hari ini**: 5 skor tertinggi per game dan per link billboard, direset tiap hari (WIB), tersimpan di `.cms-cache/leaderboard.json`. Bisa dimatikan per tema.
 
 ## Tangkap Segarnya!

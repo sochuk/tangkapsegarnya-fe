@@ -9,6 +9,8 @@
   const RAD = { jeruk: 0.8, apel: 0.78, stroberi: 0.66, anggur: 0.85, semangka: 0.95, botol: 1.15, rasa: 1.2, landak: 0.62 };
   // tunable from the CMS (Game.configure): round length, points, spawn chances, blade speed
   const CFG = { round: 60, cutSpeed: 7, pBotol: 0.11, pRasa: 0.04, pLandak: 0.11 };
+  const FRESH3 = ['jeruk', 'apel', 'stroberi']; // drawn as lime, peach, lychee (AQUA Fruity Fresho)
+  let ACTIVE = FRESH3.slice(); // fruit kinds that spawn
   const PTS = { fruit: 5, botol: 10, rasa: 20, landak: -15 };
   const SKILLS = ['hujan', 'jumbo', 'lambat'];
   const BLADE = 0.18, JUMBO = 0.75;
@@ -50,6 +52,7 @@
     CFG.pLandak = n(r.chanceLandak, 0, 60, CFG.pLandak * 100) / 100;
     PTS.fruit = Math.round(n(r.ptsFruit, -1000, 1000, PTS.fruit)); PTS.botol = Math.round(n(r.ptsBotol, -1000, 1000, PTS.botol));
     PTS.rasa = Math.round(n(r.ptsRasa, -1000, 1000, PTS.rasa)); PTS.landak = Math.round(n(r.ptsLandak, -1000, 1000, PTS.landak));
+    if (Array.isArray(r.fruits)) { const f = r.fruits.filter((k) => FRUITS.includes(k)); ACTIVE = f.length ? f : FRESH3.slice(); }
   };
   const P = Game.prototype;
 
@@ -88,14 +91,14 @@
     if (R < CFG.pBotol) return 'botol';
     if (R < CFG.pBotol + CFG.pRasa) return 'rasa';
     if (R < CFG.pBotol + CFG.pRasa + CFG.pLandak * (1 + late * 0.55)) return 'landak';
-    return FRUITS[Math.floor(this.R() * FRUITS.length)];
+    return ACTIVE[Math.floor(this.R() * ACTIVE.length)];
   };
 
   P.wave = function () {
     const late = Math.max(0, this.t) / this.round;
     const n = 1 + Math.floor(this.R() * (2.2 + late * 2.4));
     let landak = 0;
-    for (let i = 0; i < n; i++) { let k = this.pickKind(); if (k === 'landak' && ++landak > 1) k = FRUITS[i % 5]; this.spawn(k); }
+    for (let i = 0; i < n; i++) { let k = this.pickKind(); if (k === 'landak' && ++landak > 1) k = ACTIVE[i % ACTIVE.length]; this.spawn(k); }
     this.spawnT = 1.15 - late * 0.45 + this.R() * 0.45;
   };
 
@@ -170,7 +173,7 @@
     if (this.cal) { this.spawnT = 99; }
     if (playing) {
       this.spawnT -= wd; if (this.spawnT <= 0) this.wave();
-      if (this.rain > 0) { this.rain -= dt; this.rainT -= dt; if (this.rainT <= 0) { this.rainT = 0.14; this.spawn(FRUITS[Math.floor(this.R() * 5)], this.rainBy); } }
+      if (this.rain > 0) { this.rain -= dt; this.rainT -= dt; if (this.rainT <= 0) { this.rainT = 0.14; this.spawn(ACTIVE[Math.floor(this.R() * ACTIVE.length)], this.rainBy); } }
       if (this.slow > 0) this.slow -= dt;
     }
     if (this.cpu && playing) this.cpuStep(dt);
