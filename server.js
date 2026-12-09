@@ -229,7 +229,13 @@ wss.on('connection', (ws) => {
       // and the round on the first screen never finishes. Same screen (reload, network blip) = same hostId = takeover.
       if (room && room.host && room.host !== ws && room.host.readyState === 1 && room.hostId !== hostId) { room = null; code = null; }
       if (room && room.game !== game && room.host && room.host !== ws && room.host.readyState === 1 && room.hostId !== hostId) { room = null; code = null; }
-      if (room) { if (room.host && room.host !== ws) try { room.host.close(); } catch {} room.host = ws; room.hostId = hostId; room.game = game; }
+      if (room) {
+        if (room.host && room.host !== ws) try { room.host.close(); } catch {}
+        // back to the game menu from a game (round over, timed out, or the screen reloaded): players of that game
+        // must not linger in the menu (their phones keep reconnecting with their token) — free both seats
+        if (game === 'hub' && room.game !== 'hub') for (const s of [1, 2]) { const p = room.players[s]; if (p) { send(p.ws, { t: 'kicked' }); room.players[s] = null; } }
+        room.host = ws; room.hostId = hostId; room.game = game;
+      }
       else {
         if (!code || rooms.has(code)) code = newCode(); // reclaim the billboard's previous code after a restart, so its QR stays the same
         room = { host: ws, hostId, game, link, players: { 1: null, 2: null } }; rooms.set(code, room);
@@ -274,6 +280,8 @@ wss.on('connection', (ws) => {
       let slot = null;
       // reclaim by token (reconnect)
       for (const s of [1, 2]) if (room.players[s] && m.token && room.players[s].token === m.token) slot = s;
+      // a phone from an earlier round reconnecting with its old token must not take a free seat as a new visitor
+      if (!slot && m.token) return send(ws, { t: 'kicked', reason: 'expired' });
       if (!slot) {
         const want = Number(m.slot);
         if (room.game === 'tangkap' && (want === 1 || want === 2)) {

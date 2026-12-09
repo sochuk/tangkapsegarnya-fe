@@ -124,7 +124,7 @@ body.portrait .steps{flex-direction:column;align-items:center;gap:12px;bottom:60
   const CODE_KEY = 'hubCode_' + LINK;
   const HOST_ID = (() => { try { let id = sessionStorage.getItem('mgHostId'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('mgHostId', id); } return id; } catch (e) { return Math.random().toString(36).slice(2); } })();
   let code = Q.get('c') || (() => { try { return sessionStorage.getItem(CODE_KEY); } catch (e) { return null; } })();
-  let ws = null, players = { 1: null, 2: null }, pickTimer = null, leaving = false;
+  let ws = null, players = { 1: null, 2: null }, pickTimer = null, leaving = false, pickFor = '', offAt = 0;
   const send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
   function connect() {
     ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + BASE + '/ws');
@@ -133,6 +133,7 @@ body.portrait .steps{flex-direction:column;align-items:center;gap:12px;bottom:60
     ws.onmessage = (e) => {
       const m = JSON.parse(e.data);
       if (m.t === 'room') {
+        pickFor = ''; clearTimeout(pickTimer);
         net(true); code = m.code; try { sessionStorage.setItem(CODE_KEY, code); } catch (x) {}
         $('code').textContent = code;
         $('qrimg').src = `${BASE}/qr.svg?text=${encodeURIComponent(`${location.origin}${BASE}/pick?r=${code}&t=${LINK}`)}`;
@@ -147,10 +148,14 @@ body.portrait .steps{flex-direction:column;align-items:center;gap:12px;bottom:60
     $('qrimg').hidden = !!p1; $('busy').hidden = !p1;
     $('qrTitle').textContent = p1 ? 'Sebentar ya…' : 'Scan untuk main';
     $('busyTxt').textContent = p1 ? `${p1.name} sedang memilih game…` : '';
-    clearTimeout(pickTimer);
-    // nobody picks in time (or the phone left): free the spot and change the QR
-    if (p1) pickTimer = setTimeout(() => send({ t: 'rotate' }), PICK_SECONDS * 1000);
+    // nobody picks in time: free the spot and change the QR. The deadline starts when this visitor joins and is
+    // not pushed back by reconnects (a phone flapping in and out must not hold the menu forever).
+    const who = p1 ? p1.name : '';
+    if (who !== pickFor) { clearTimeout(pickTimer); pickFor = who; if (p1) pickTimer = setTimeout(() => send({ t: 'rotate' }), PICK_SECONDS * 1000); }
+    offAt = p1 && !p1.online ? (offAt || Date.now()) : 0;
   }
+  // the visitor's phone went away (closed the page) for 6 s while choosing: free the spot right away
+  setInterval(() => { if (!leaving && offAt && Date.now() - offAt > 6000) { offAt = 0; send({ t: 'rotate' }); } }, 1000);
   // player 1 picked: the phone opens that game's controller by itself; this screen opens the game in the same room
   function go(game) {
     if (!HUB || !HUB.games.some((g) => g.game === game)) return;
