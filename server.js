@@ -100,6 +100,12 @@ const server = http.createServer(async (req, res) => {
   if (BASE && url.pathname === BASE) { res.writeHead(301, { Location: BASE + '/' + url.search }); return res.end(); }
   if (BASE && url.pathname.startsWith(BASE + '/')) url.pathname = url.pathname.slice(BASE.length);
   if (url.pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
+  // for deploys: how many game rooms have a phone connected right now (the pipeline waits for 0)
+  if (url.pathname === '/busyz') {
+    let n = 0;
+    for (const r of rooms.values()) if (r.game !== 'hub' && [1, 2].some((k) => r.players[k] && r.players[k].ws && r.players[k].ws.readyState === 1)) n++;
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end(String(n));
+  }
   if (url.pathname === '/config.json') {
     const link = url.searchParams.get('link') || '';
     if (link && !LINK_RE.test(link)) { res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end('{"error":"Link tidak ditemukan."}'); }
