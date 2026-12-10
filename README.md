@@ -45,31 +45,35 @@ npm start
 
 Buka `http://localhost:3000` di layar besar. Supaya HP bisa ikut main lewat jaringan lokal, laptop dan HP harus di WiFi yang sama, dan layar besar dibuka lewat alamat IP laptop (misalnya `http://192.168.1.20:3000`), bukan `localhost`, karena QR memakai alamat yang sedang dibuka.
 
-## Deploy (server sekarang: VPS 103.150.227.194)
+## Deploy (server sekarang: 139.190.100.174, lewat Jenkins)
 
 | | Alamat |
 | --- | --- |
-| Game (layar besar) | http://103.150.227.194:8090/ |
-| Link billboard | http://103.150.227.194:8090/s/&lt;token&gt; (dibuat di CMS) |
-| HP pemain | http://103.150.227.194:8090/play |
-| Tebas Segar! (layar besar) | http://103.150.227.194:8090/tebas/ |
-| CMS | http://103.150.227.194:8091/ |
+| Game (layar besar) | https://game.139-190-100-174.sslip.io/ |
+| Link billboard | https://game.139-190-100-174.sslip.io/s/&lt;token&gt; (dibuat di CMS) |
+| HP pemain | https://game.139-190-100-174.sslip.io/play |
+| Tebas Segar! (layar besar) | https://game.139-190-100-174.sslip.io/tebas/ |
+| CMS | https://cms.139-190-100-174.sslip.io/ |
+| Jenkins | https://jenkins.139-190-100-174.sslip.io/ |
 
-Game dan CMS berjalan sebagai container Docker (`minigame-fe` dan `minigame-cms`) dengan port sendiri, sehingga aplikasi lain di server (koperasiesdm.id dan lainnya di port 80/443) tidak tersentuh. Konfigurasinya ada di `deploy/vps/`.
+Game, CMS, dan PostgreSQL berjalan sebagai container Docker (`minigame-fe`, `minigame-cms`, `minigame-db`) di network `minigame`. HTTPS dan domain diurus Caddy yang sudah ada di server (`~/caddy/Caddyfile`, dipakai bersama aplikasi billboard-selfie).
 
-**CI/CD:** cukup `git push` ke `main` di repo ini atau repo CMS. Cron di server menjalankan `deploy/vps/autodeploy.sh` setiap menit: kalau ada commit baru, app tersebut di-build ulang, ditunggu sampai sehat, dan otomatis dikembalikan ke versi sebelumnya kalau gagal. Log ada di `~/minigame/autodeploy.log` di server.
+**CI/CD:** cukup `git push` ke `main` di repo ini atau repo CMS. Jenkins mengecek GitHub tiap ±2 menit (job `minigame-game` dan `minigame-cms`) lalu menjalankan `Jenkinsfile` di repo masing-masing: build image, tunggu ronde yang sedang dimainkan selesai (`/busyz`), jalankan container baru, dan kembali ke versi sebelumnya kalau tidak sehat.
 
-Perintah berguna di server (`ssh sochuk@103.150.227.194`):
+Kunci rahasia ada di server, tidak di git (chmod 600): `~/minigame/score.env` (game) serta `~/minigame/secrets.env` dan `~/minigame/pgpass` (CMS + database).
+
+Perintah berguna di server (`ssh sochuk@139.190.100.174`):
 
 ```
-tail -f ~/minigame/autodeploy.log                       # riwayat deploy
-docker logs -f minigame-fe                              # log game
+docker logs -f minigame-fe                                  # log game
+docker logs -f minigame-cms                                 # log CMS
 docker exec minigame-cms cat /app/data/admin-password.txt   # password admin CMS
+docker exec minigame-db pg_dump -U minigame -d minigame -Fc > ~/minigame/backups/cms-$(date +%Y%m%d).dump   # backup
 ```
 
-Data CMS (database dan file unggahan) ada di volume Docker `minigame-cms-data`. Untuk backup: `docker run --rm -v minigame-cms-data:/d -v $PWD:/b alpine tar czf /b/cms-backup.tgz -C /d .`
+Pengaturan, file, dan riwayat leaderboard ada di PostgreSQL (volume `minigame-pgdata`); password admin di volume `minigame-cms-data`. Jangan hapus kedua volume ini.
 
-`deploy/docker-compose.yml`, `deploy/deploy.sh`, dan `Jenkinsfile` adalah alternatif untuk server primgas (di belakang nginx di `/minigame/`, dideploy Jenkins). Belum dipakai karena disk server itu hampir penuh.
+`deploy/docker-compose.yml` dan `deploy/deploy.sh` adalah alternatif lama untuk server primgas (di belakang nginx di `/minigame/`). Tidak dipakai.
 
 ### Variabel lingkungan
 
@@ -79,13 +83,6 @@ Data CMS (database dan file unggahan) ada di volume Docker `minigame-cms-data`. 
 | `CMS_URL` | Alamat CMS (default `http://localhost:4000`; kosongkan untuk tanpa CMS) |
 | `BASE_PATH` | Sub-path kalau dilayani di belakang reverse proxy, misalnya `/minigame` |
 
-## Alamat HTTPS
-
-- Game: https://game.103-150-227-194.sslip.io (mode Sensor/gyro butuh HTTPS)
-- CMS: https://cms.103-150-227-194.sslip.io
-
-Disajikan lewat nginx milik koperasiesdm.id (`~/esdm-kasir/nginx/nginx.conf`, blok paling bawah) dengan sertifikat Let's Encrypt `minigame-sslip`, yang ikut diperpanjang oleh cron mingguan `/etc/cron.d/certbot-renew`. Alamat lama `http://103.150.227.194:8090` dan `:8091` tetap jalan.
-
 ## Pasang di billboard
 
 1. Di CMS, pilih tema, buka tab **Link billboard**, lalu **Buat link** untuk perusahaan billboard tersebut. Hasilnya berupa link seperti `https://alamat-game/s/2ZzT_LLcSgfb`.
@@ -94,7 +91,7 @@ Disajikan lewat nginx milik koperasiesdm.id (`~/esdm-kasir/nginx/nginx.conf`, bl
    chrome --kiosk --autoplay-policy=no-user-gesture-required https://alamat-game/s/2ZzT_LLcSgfb
    ```
    **Suara wajib aktif.** Browser memblok suara sampai layar disentuh. Selama suara masih diblok, layar besar menutup lobi dan QR dengan tulisan "Sentuh / klik layar untuk mulai"; satu klik menyalakan suara (dan membuat billboard layar penuh). Supaya billboard tidak perlu disentuh sama sekali, izinkan suara otomatis di browser billboard:
-   - **Chrome / Edge (Windows, Linux, mini PC):** jalankan dengan `--autoplay-policy=no-user-gesture-required`, seperti contoh di atas. Di Windows, tambahkan ke *Target* pada shortcut Chrome, misalnya `"C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk --autoplay-policy=no-user-gesture-required http://103.150.227.194:8090/s/<token>`. Untuk perangkat yang dikelola, bisa juga lewat kebijakan Chrome `AutoplayAllowlist`.
+   - **Chrome / Edge (Windows, Linux, mini PC):** jalankan dengan `--autoplay-policy=no-user-gesture-required`, seperti contoh di atas. Di Windows, tambahkan ke *Target* pada shortcut Chrome, misalnya `"C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk --autoplay-policy=no-user-gesture-required https://game.139-190-100-174.sslip.io/s/<token>`. Untuk perangkat yang dikelola, bisa juga lewat kebijakan Chrome `AutoplayAllowlist`.
    - **Firefox:** buka link billboard, klik ikon gembok di bilah alamat, lalu atur *Autoplay* menjadi *Allow Audio and Video*.
    - **Safari (Mac):** menu Safari → Settings for this website → *Auto-Play: Allow All Auto-Play*.
    Kalau suara terputus di tengah ronde, ronde tidak dihentikan; hanya muncul tanda kecil "Suara mati" di atas layar.
